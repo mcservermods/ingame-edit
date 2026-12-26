@@ -1,0 +1,10 @@
+{
+  "key.category.ingameedit.main": "In-Game Edit",
+  "key.ingameedit.play": "Play edit",
+  "key.ingameedit.clip": "Clip that!",
+  "ingameedit.title": "In-Game Edit",
+  "ingameedit.clipped": "Clipped! %s in your edit",
+  "ingameedit.nothing": "Play for a few seconds first, then press %s",
+  "ingameedit.loading": "Loading your song...",
+  "ingameedit.song_failed": "Could not use %s, playing the built-in track instead"
+}

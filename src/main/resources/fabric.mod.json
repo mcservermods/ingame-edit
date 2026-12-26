@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "ingameedit",
+  "version": "${version}",
+  "name": "In-Game Edit",
+  "description": "Records your best moments while you play and turns them into a beat-synced edit, right inside Minecraft. Press J to watch it.",
+  "authors": [],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["ingameedit.InGameEdit"]
+  },
+  "mixins": ["ingameedit.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
