@@ -37,7 +37,7 @@ abstract class GameRendererMixin {
 	@Inject(method = "render", at = @At("TAIL"))
 	private void ingameedit$draw(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
 		if (minecraft.screen instanceof EditScreen screen) {
-			screen.edit().render(minecraft.getMainRenderTarget());
+			screen.draw(minecraft.getMainRenderTarget());
 		}
 	}
 }

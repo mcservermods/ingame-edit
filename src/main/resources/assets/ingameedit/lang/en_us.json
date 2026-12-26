@@ -5,6 +5,13 @@
   "ingameedit.title": "In-Game Edit",
   "ingameedit.clipped": "Clipped! %s in your edit",
   "ingameedit.nothing": "Play for a few seconds first, then press %s",
+  "ingameedit.download": "Download video",
+  "ingameedit.again": "Watch again",
+  "ingameedit.show": "Show in folder",
+  "ingameedit.saving": "Saving your edit... %s%%",
+  "ingameedit.saved": "Saved to %s:\n%s",
+  "ingameedit.save_failed": "Could not save the video: %s",
+  "ingameedit.windows_only": "Saving videos only works on Windows",
   "ingameedit.loading": "Loading your song...",
   "ingameedit.song_failed": "Could not use %s, playing the built-in track instead"
 }

@@ -3,7 +3,7 @@
   "id": "ingameedit",
   "version": "${version}",
   "name": "In-Game Edit",
-  "description": "Records your best moments while you play and turns them into a beat-synced edit, right inside Minecraft. Press J to watch it.",
+  "description": "Records your best moments while you play and turns them into a beat-synced edit, right inside Minecraft. Press J to watch it and save it as a video.",
   "authors": [],
   "license": "MIT",
   "environment": "client",

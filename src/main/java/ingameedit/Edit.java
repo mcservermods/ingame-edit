@@ -7,6 +7,7 @@ import ingameedit.render.Fx;
 import ingameedit.render.MeshBuilder;
 import ingameedit.render.Passes;
 import ingameedit.render.Solid;
+import ingameedit.video.VideoExport;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.Item;
@@ -146,6 +147,16 @@ public final class Edit implements AutoCloseable {
 		fixedBeat = beat;
 	}
 
+	void stopMusic() {
+		player.close();
+	}
+
+	/** Starts saving this edit as a video. The edit must stay open until the video is done. */
+	VideoExport export(double aspect) {
+		return new VideoExport((target, seconds) -> render(target, seconds / track.secondsPerBeat()), track,
+			LAST_BEAT * track.secondsPerBeat(), aspect, config.videoFolder);
+	}
+
 	@Override
 	public void close() {
 		player.close();
@@ -153,7 +164,10 @@ public final class Edit implements AutoCloseable {
 	}
 
 	public void render(RenderTarget screen) {
-		double beat = beat();
+		render(screen, beat());
+	}
+
+	private void render(RenderTarget screen, double beat) {
 		aspect = screen.width / (float) screen.height;
 		fx = new Fx();
 		fx.outAspect = aspect;

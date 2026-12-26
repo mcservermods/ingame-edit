@@ -6,6 +6,7 @@ import ingameedit.InGameEdit;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.loader.api.FabricLoader;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
@@ -14,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 /** Plays the game with real input, then watches the edit. */
 public class EditGameTest implements FabricClientGameTest {
@@ -41,6 +43,7 @@ public class EditGameTest implements FabricClientGameTest {
 			fight();
 			beats();
 			playThrough();
+			save();
 			escape();
 		}
 	}
@@ -149,13 +152,75 @@ public class EditGameTest implements FabricClientGameTest {
 		context.waitTick();
 	}
 
-	/** Real speed, with sound, until it closes by itself. */
+	private EditScreen.State state() {
+		return context.computeOnClient(mc -> ((EditScreen) mc.screen).state());
+	}
+
+	private Path videos() {
+		return FabricLoader.getInstance().getGameDir().resolve("edit-videos").toAbsolutePath();
+	}
+
+	private long videoCount() {
+		if (!Files.isDirectory(videos())) {
+			return 0;
+		}
+		try (Stream<Path> files = Files.list(videos())) {
+			return files.count();
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	/** Waits for the video that is being saved right now. */
+	private void waitForVideo(String name) {
+		long start = System.nanoTime();
+		boolean shot = false;
+		while (state() == EditScreen.State.SAVING) {
+			context.waitTick();
+			if (!shot && System.nanoTime() - start > 3e9) {
+				context.takeScreenshot(name + "_saving");
+				shot = true;
+			}
+			if (System.nanoTime() - start > 120e9) {
+				throw new AssertionError("the video was never saved");
+			}
+		}
+		Path file = context.computeOnClient(mc -> ((EditScreen) mc.screen).saved());
+		check(file != null && Files.exists(file) && file.startsWith(videos()), "saved " + file);
+		System.out.printf(Locale.ROOT, "[EDITTEST] saving took %.1f s, %d KB%n", (System.nanoTime() - start) / 1e9,
+			file.toFile().length() / 1024);
+		context.takeScreenshot(name + "_saved");
+	}
+
+	/** Uses the menu at the end of the edit, which must be open. */
+	private void save() {
+		long before = videoCount();
+		context.runOnClient(mc -> InGameEdit.config().videoFolder = videos().toString());
+		context.takeScreenshot("menu");
+		context.clickScreenButton("ingameedit.download");
+		check(state() == EditScreen.State.SAVING, "saving started");
+		context.waitTicks(20);
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitTick();
+		check(state() == EditScreen.State.MENU && videoCount() == before, "saving can be cancelled");
+
+		context.clickScreenButton("ingameedit.download");
+		waitForVideo("wide");
+		check(videoCount() == before + 1, "one video per save");
+		context.clickScreenButton("ingameedit.again");
+		context.waitTicks(10);
+		check(state() == EditScreen.State.PLAYING, "the edit can be watched again");
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitFor(mc -> mc.screen == null);
+	}
+
+	/** Real speed, with sound, until the menu appears. */
 	private void playThrough() {
 		int before = clips();
 		long start = System.nanoTime();
 		open();
 		int frames = 0;
-		while (context.computeOnClient(mc -> mc.screen instanceof EditScreen)) {
+		while (state() == EditScreen.State.PLAYING) {
 			context.waitTick();
 			frames++;
 			if (frames % 100 == 0) {
@@ -178,6 +243,9 @@ public class EditGameTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		shot(context.computeOnClient(mc -> (EditScreen) mc.screen), "tall", 9.3);
 		shot(context.computeOnClient(mc -> (EditScreen) mc.screen), "tall", 2.8);
+		context.getInput().pressKey(GLFW.GLFW_KEY_S);
+		context.waitTick();
+		waitForVideo("tall");
 		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 		context.waitFor(mc -> mc.screen == null);
 		play(10);

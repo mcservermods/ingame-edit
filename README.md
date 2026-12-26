@@ -7,7 +7,7 @@ A Fabric mod for Minecraft 1.21.11 that records your best moments while you play
 ## Install
 
 1. Install Fabric Loader and Fabric API for Minecraft 1.21.11.
-2. Put `ingame-edit-mc1.21.11-1.0.0.jar` into the `mods` folder.
+2. Put `ingame-edit-mc1.21.11-1.1.0.jar` into the `mods` folder.
 
 The mod is client-side only. It works in singleplayer and on servers.
 
@@ -17,12 +17,19 @@ The mod is client-side only. It works in singleplayer and on servers.
 | --- | --- |
 | J | Play your edit (Escape closes it) |
 | K | "Clip that!" Saves the last second and a half |
+| S | While an edit plays: save it as a video |
 
-You can change both keys under Options > Controls > Key Binds > In-Game Edit.
+You can change J and K under Options > Controls > Key Binds > In-Game Edit.
 
 These moments are clipped automatically: melee kills, critical hits, mace smashes, totem pops, explosions close to you, and your own death. The best seven are kept until you close the game. If there are none yet, the edit uses your last few seconds.
 
 On a server the game keeps running while an edit plays, so watch it somewhere safe.
+
+## Save it as a video
+
+When an edit ends, click **Download video**, or press S at any time while it plays. The edit is saved to your Downloads folder as an `.mp4` with its music, at 60 fps and up to 1920x1080, in the shape of your game window. For an upright video, make the window tall before you save. Saving takes about half a minute; Escape cancels it.
+
+This uses the video encoder that is part of Windows, so it does not work on macOS and Linux.
 
 ## Use your own song
 
@@ -46,6 +53,7 @@ If the timing is off, set these in `config/ingame-edit/settings.json` and restar
 | `clipHeight` | `360` | Resolution of the clips. Higher is sharper and needs more video memory |
 | `clipFps` | `30` | Recorded frames per second |
 | `maxClips` | `7` | Number of highlights to keep |
+| `videoFolder` | empty | Folder for saved videos. Empty means your Downloads folder |
 
 With the defaults, clips use up to about 370 MB of video memory at 16:9.
 

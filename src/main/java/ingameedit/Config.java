@@ -28,6 +28,8 @@ public final class Config {
 	public int clipHeight = 360;
 	public int clipFps = 30;
 	public int maxClips = 7;
+	/** Where saved videos go, empty = the Downloads folder. */
+	public String videoFolder = "";
 
 	public static Path folder() {
 		return FabricLoader.getInstance().getConfigDir().resolve("ingame-edit");
@@ -46,6 +48,9 @@ public final class Config {
 		}
 		if (config == null) {
 			config = new Config();
+		}
+		if (config.videoFolder == null) {
+			config.videoFolder = "";
 		}
 		config.volume = Math.clamp(config.volume, 0f, 1f);
 		config.songBpm = config.songBpm <= 0 ? 0 : Math.clamp(config.songBpm, 60f, 240f);
