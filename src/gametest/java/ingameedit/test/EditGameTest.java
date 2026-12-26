@@ -1,5 +1,6 @@
 package ingameedit.test;
 
+import ingameedit.ClipsScreen;
 import ingameedit.Config;
 import ingameedit.EditScreen;
 import ingameedit.InGameEdit;
@@ -44,6 +45,7 @@ public class EditGameTest implements FabricClientGameTest {
 			beats();
 			playThrough();
 			save();
+			clipsMenu();
 			escape();
 		}
 	}
@@ -234,6 +236,68 @@ public class EditGameTest implements FabricClientGameTest {
 		System.out.printf(Locale.ROOT, "[EDITTEST] full edit took %.2f s, %.0f ticks/s%n", seconds, frames / seconds);
 		check(seconds > 14 && seconds < 20, "length of the edit");
 		check(clips() == before, "nothing is recorded while the edit plays");
+	}
+
+	/** Deletes clips in the menu and brings one back. */
+	private void clipsMenu() {
+		int before = clips();
+		context.getInput().pressKey(GLFW.GLFW_KEY_U);
+		context.waitForScreen(ClipsScreen.class);
+		context.waitTicks(3);
+		context.takeScreenshot("clips");
+		context.clickScreenButton("ingameedit.delete");
+		context.clickScreenButton("ingameedit.delete");
+		context.waitTick();
+		context.takeScreenshot("clips_deleted");
+		check(clips() == before, "nothing is deleted before the screen closes");
+		context.clickScreenButton("ingameedit.undo");
+		var expected = context.computeOnClient(mc -> {
+			var list = new java.util.ArrayList<>(InGameEdit.recorder().clips());
+			list.remove(1);
+			return list;
+		});
+		context.clickScreenButton("gui.done");
+		context.waitFor(mc -> mc.screen == null);
+		check(context.computeOnClient(mc -> InGameEdit.recorder().clips()).equals(expected), "only the second clip was deleted");
+
+		play(20);
+		check(clips() == before - 1, "the deleted clip stays gone");
+		EditScreen screen = open();
+		shot(screen, "after_delete", 9.3);
+		context.runOnClient(mc -> screen.edit().freezeAt(100));
+		context.waitFor(mc -> ((EditScreen) mc.screen).state() == EditScreen.State.MENU);
+		context.takeScreenshot("menu_clips");
+		context.clickScreenButton("ingameedit.clips");
+		context.waitForScreen(ClipsScreen.class);
+		context.clickScreenButton("ingameedit.delete");
+		context.clickScreenButton("ingameedit.watch");
+		context.waitForScreen(EditScreen.class);
+		check(clips() == before - 2, "watching from the clips screen applies the deletion");
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitFor(mc -> mc.screen == null);
+
+		context.getInput().pressKey(GLFW.GLFW_KEY_U);
+		context.waitForScreen(ClipsScreen.class);
+		context.getInput().resizeWindow(700, 500);
+		context.waitTicks(3);
+		context.takeScreenshot("clips_small");
+		for (int i = clips(); i > 0; i--) {
+			context.clickScreenButton("ingameedit.delete");
+		}
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitFor(mc -> mc.screen == null);
+		check(clips() == 0, "all clips can be deleted");
+		context.getInput().pressKey(GLFW.GLFW_KEY_U);
+		context.waitForScreen(ClipsScreen.class);
+		context.waitTicks(2);
+		context.takeScreenshot("clips_none");
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitFor(mc -> mc.screen == null);
+		context.getInput().resizeWindow(1280, 720);
+		play(70);
+		context.getInput().pressKey(GLFW.GLFW_KEY_K);
+		play(3);
+		check(clips() == 1, "new clips work after deleting all, clips=" + clips());
 	}
 
 	private void escape() {

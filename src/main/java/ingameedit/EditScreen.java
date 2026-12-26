@@ -69,7 +69,9 @@ public final class EditScreen extends Screen {
 				button(Component.translatable("ingameedit.show"), y, () -> Util.getPlatform().openPath(saved.getParent()));
 			}
 			button(Component.translatable("ingameedit.again"), y + BUTTON_STEP, this::playAgain);
-			button(CommonComponents.GUI_DONE, y + 2 * BUTTON_STEP, this::onClose);
+			button(Component.translatable("ingameedit.clips"), y + 2 * BUTTON_STEP,
+				() -> minecraft.setScreen(new ClipsScreen(InGameEdit.recorder())));
+			button(CommonComponents.GUI_DONE, y + 3 * BUTTON_STEP, this::onClose);
 		}
 	}
 

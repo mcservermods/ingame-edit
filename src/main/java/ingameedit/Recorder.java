@@ -153,6 +153,21 @@ public final class Recorder {
 		return new Clip(frames, info.event, info.score, info.words, info.weapon);
 	}
 
+	/** All saved highlights in the order they happened. */
+	public List<Clip> clips() {
+		if (pending != null) {
+			finishPending();
+		}
+		return List.copyOf(clips);
+	}
+
+	/** Forgets a clip. Does nothing if it is already gone. */
+	void delete(Clip clip) {
+		if (clips.remove(clip)) {
+			clip.frames().forEach(this::release);
+		}
+	}
+
 	/**
 	 * Clips in the order they happened. Without any highlight, the last few seconds are cut into clips instead;
 	 * those belong to the rolling buffer, which does not change while an edit plays.

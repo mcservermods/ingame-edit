@@ -7,7 +7,7 @@ A Fabric mod for Minecraft 1.21.11 that records your best moments while you play
 ## Install
 
 1. Install Fabric Loader and Fabric API for Minecraft 1.21.11.
-2. Put `ingame-edit-mc1.21.11-1.1.0.jar` into the `mods` folder.
+2. Put `ingame-edit-mc1.21.11-1.2.0.jar` into the `mods` folder.
 
 The mod is client-side only. It works in singleplayer and on servers.
 
@@ -17,13 +17,18 @@ The mod is client-side only. It works in singleplayer and on servers.
 | --- | --- |
 | J | Play your edit (Escape closes it) |
 | K | "Clip that!" Saves the last second and a half |
+| U | Your clips: look at them and delete the ones you don't want |
 | S | While an edit plays: save it as a video |
 
-You can change J and K under Options > Controls > Key Binds > In-Game Edit.
+You can change J, K and U under Options > Controls > Key Binds > In-Game Edit.
 
 These moments are clipped automatically: melee kills, critical hits, mace smashes, totem pops, explosions close to you, and your own death. The best seven are kept until you close the game. If there are none yet, the edit uses your last few seconds.
 
 On a server the game keeps running while an edit plays, so watch it somewhere safe.
+
+## Delete clips
+
+Press U, or click **Your clips** in the menu after an edit. Every clip has a **Delete** button. You can undo it until you leave the screen; after that the clip is gone for good and no longer appears in your edits.
 
 ## Save it as a video
 

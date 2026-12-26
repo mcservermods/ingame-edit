@@ -27,6 +27,7 @@ public final class InGameEdit implements ClientModInitializer {
 	private static Soundtrack soundtrack;
 	private static KeyMapping playKey;
 	private static KeyMapping clipKey;
+	private static KeyMapping clipsKey;
 	private static boolean waitingForSong;
 
 	public static Identifier id(String path) {
@@ -58,6 +59,8 @@ public final class InGameEdit implements ClientModInitializer {
 			new KeyMapping("key.ingameedit.play", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
 		clipKey = KeyBindingHelper.registerKeyBinding(
 			new KeyMapping("key.ingameedit.clip", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, category));
+		clipsKey = KeyBindingHelper.registerKeyBinding(
+			new KeyMapping("key.ingameedit.clips", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_U, category));
 
 		highlights.register();
 		ClientTickEvents.END_CLIENT_TICK.register(InGameEdit::tick);
@@ -72,9 +75,14 @@ public final class InGameEdit implements ClientModInitializer {
 		while (playKey.consumeClick()) {
 			play(minecraft);
 		}
+		while (clipsKey.consumeClick()) {
+			if (minecraft.level != null && minecraft.screen == null) {
+				minecraft.setScreen(new ClipsScreen(recorder));
+			}
+		}
 	}
 
-	private static void play(Minecraft minecraft) {
+	static void play(Minecraft minecraft) {
 		if (waitingForSong || minecraft.level == null || minecraft.screen != null) {
 			return;
 		}
