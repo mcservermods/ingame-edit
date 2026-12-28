@@ -29,6 +29,10 @@ public final class Frame implements AutoCloseable {
 		return width / (float) height;
 	}
 
+	double megabytes() {
+		return width * (double) height * 4 / 1e6;
+	}
+
 	@Override
 	public void close() {
 		view.close();

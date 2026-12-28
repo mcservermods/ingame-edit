@@ -27,7 +27,7 @@ import java.util.OptionalInt;
 public final class Passes implements AutoCloseable {
 	private static final int NEAR_HEIGHT = 256;
 	private static final int WIDE_HEIGHT = 96;
-	private static final int FX_SIZE = 8 * 16;
+	private static final int FX_SIZE = 9 * 16;
 
 	private static final RenderPipeline CAPTURE = fullscreen("capture", false, "InSampler");
 	private static final RenderPipeline CLIP = fullscreen("clip", true, "FrameA", "FrameB");
@@ -46,6 +46,11 @@ public final class Passes implements AutoCloseable {
 		.build();
 
 	private TextureTarget scene;
+	/**
+	 * The finished picture. It is not drawn straight onto the screen, because the game remembers which depth textures were
+	 * used with the screen, and would mix up those of an earlier edit with the current one.
+	 */
+	private TextureTarget output;
 	private TextureTarget near;
 	private TextureTarget nearTemp;
 	private TextureTarget wide;
@@ -91,6 +96,7 @@ public final class Passes implements AutoCloseable {
 			close();
 			double aspect = width / (double) height;
 			scene = new TextureTarget("In-game edit scene", width, height, true);
+			output = new TextureTarget("In-game edit output", width, height, false);
 			near = new TextureTarget("In-game edit near glow", size(NEAR_HEIGHT, aspect), NEAR_HEIGHT, false);
 			nearTemp = new TextureTarget("In-game edit near glow 2", size(NEAR_HEIGHT, aspect), NEAR_HEIGHT, false);
 			wide = new TextureTarget("In-game edit wide glow", size(WIDE_HEIGHT, aspect), WIDE_HEIGHT, false);
@@ -139,8 +145,14 @@ public final class Passes implements AutoCloseable {
 	}
 
 	/** Draws over the finished picture, but still behind closer parts of the scene. */
-	public void drawOnTop(Mesh mesh, GpuTextureView screen) {
-		draw(mesh, screen);
+	public void drawOnTop(Mesh mesh) {
+		draw(mesh, output.getColorTextureView());
+	}
+
+	/** Shows the finished picture. The screen has to have the size given to {@link #begin}. */
+	public void present(GpuTextureView screen) {
+		RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(output.getColorTexture(), screen.texture(),
+			0, 0, 0, 0, 0, output.width, output.height);
 	}
 
 	private void draw(Mesh mesh, GpuTextureView to) {
@@ -155,8 +167,8 @@ public final class Passes implements AutoCloseable {
 		}
 	}
 
-	/** Adds glow, vignette, flash and fade and writes the result to the screen. */
-	public void finish(GpuTextureView screen, Fx fx) {
+	/** Adds glow, vignette, flash and fade. */
+	public void finish(Fx fx) {
 		if (fx.nearGlow > 0 || fx.wideGlow > 0) {
 			copy(BRIGHT, scene, near, fx, 1f / scene.width, 1f / scene.height);
 			copy(BLUR, near, nearTemp, fx, 1f / near.width, 0);
@@ -169,7 +181,7 @@ public final class Passes implements AutoCloseable {
 			copy(BLUR, wideTemp, wide, fx, 0, 1f / wide.height);
 		}
 		GpuBufferSlice slice = writeUniforms(fx);
-		try (RenderPass pass = pass("finish", screen)) {
+		try (RenderPass pass = pass("finish", output.getColorTextureView())) {
 			pass.setPipeline(FINISH);
 			pass.setUniform("Fx", slice);
 			pass.bindTexture("InSampler", scene.getColorTextureView(), linear());
@@ -212,6 +224,7 @@ public final class Passes implements AutoCloseable {
 				.putVec4(fx.fisheye, fx.vignette, fx.flash, fx.fade)
 				.putVec4(fx.nearGlow, fx.wideGlow, fx.glowThreshold, fx.time)
 				.putVec4(fx.stepX, fx.stepY, fx.grain, 0)
+				.putVec4(fx.pixels, fx.bars, fx.scanlines, fx.split)
 				.get());
 		}
 		return slice;
@@ -219,12 +232,12 @@ public final class Passes implements AutoCloseable {
 
 	@Override
 	public void close() {
-		for (TextureTarget target : new TextureTarget[] {scene, near, nearTemp, wide, wideTemp}) {
+		for (TextureTarget target : new TextureTarget[] {scene, output, near, nearTemp, wide, wideTemp}) {
 			if (target != null) {
 				target.destroyBuffers();
 			}
 		}
-		scene = near = nearTemp = wide = wideTemp = null;
+		scene = output = near = nearTemp = wide = wideTemp = null;
 		if (uniforms != null) {
 			uniforms.close();
 			uniforms = null;

@@ -18,6 +18,12 @@ public final class Player implements AutoCloseable {
 	private long startNanos;
 
 	public void start(Track track, float volume) {
+		start(track, volume, 0);
+	}
+
+	/** Starts in the middle of the track. */
+	public void start(Track track, float volume, double from) {
+		close();
 		try {
 			AL.getCapabilities(); // Throws if the game has no sound device.
 			AL10.alGetError();
@@ -33,6 +39,7 @@ public final class Player implements AutoCloseable {
 			AL10.alSourcei(source, AL10.AL_BUFFER, buffer);
 			AL10.alSourcei(source, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
 			AL10.alSourcef(source, AL10.AL_GAIN, volume);
+			AL10.alSourcef(source, AL11.AL_SEC_OFFSET, (float) from);
 			AL10.alSourcePlay(source);
 			int error = AL10.alGetError();
 			if (error != AL10.AL_NO_ERROR) {
@@ -42,7 +49,7 @@ public final class Player implements AutoCloseable {
 		} catch (IllegalStateException e) {
 			InGameEdit.LOGGER.warn("Playing the edit without music: {}", e.getMessage());
 		}
-		startNanos = System.nanoTime();
+		startNanos = System.nanoTime() - (long) (from * 1e9);
 	}
 
 	/** Seconds since the start of the track. */
@@ -61,6 +68,9 @@ public final class Player implements AutoCloseable {
 
 	@Override
 	public void close() {
+		if (source == 0 && buffer == 0) {
+			return;
+		}
 		if (source != 0) {
 			AL10.alSourceStop(source);
 			AL10.alSourcei(source, AL10.AL_BUFFER, 0);

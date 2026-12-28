@@ -17,7 +17,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 
 /** Notices the moments that belong in an edit. */
@@ -59,9 +58,9 @@ public final class Highlights {
 		return recorder.clipPast(95, heldItem());
 	}
 
-	private void add(int score, ItemStack weapon, String... words) {
+	private void add(int score, ItemStack weapon, Moment moment, String subject) {
 		if (config.autoClip) {
-			recorder.highlight(score, List.of(words), weapon);
+			recorder.highlight(score, moment, subject, weapon);
 		}
 	}
 
@@ -77,9 +76,9 @@ public final class Highlights {
 
 		boolean falling = player.fallDistance > 0 && !player.onGround() && !player.isInWater() && !player.isPassenger();
 		if (falling && weapon.is(Items.MACE) && player.fallDistance > 1.5) {
-			add(55, weapon, "MACE", "SMASH");
+			add(55, weapon, Moment.MACE, null);
 		} else if (falling && !player.isSprinting() && player.getAttackStrengthScale(0.5f) > 0.9f) {
-			add(35, weapon, "CRITICAL");
+			add(35, weapon, Moment.CRITICAL, null);
 		}
 	}
 
@@ -103,7 +102,7 @@ public final class Highlights {
 		}
 		boolean dead = player.isDeadOrDying();
 		if (dead && !wasDead) {
-			add(45, player.getMainHandItem(), "GG");
+			add(45, player.getMainHandItem(), Moment.DEATH, null);
 		}
 		wasDead = dead;
 		if (minecraft.screen != null) {
@@ -116,20 +115,21 @@ public final class Highlights {
 		boolean isBoss = target instanceof EnderDragon || target instanceof WitherBoss;
 		String name = isPlayer ? target.getScoreboardName() : target.getType().getDescription().getString();
 		int score = isBoss || isPlayer ? 100 : weapon.is(Items.MACE) ? 85 : 60;
-		add(score, weapon, name, isPlayer ? "ELIMINATED" : isBoss ? "DEFEATED" : "DELETED");
+		Moment moment = isPlayer ? Moment.PLAYER : isBoss ? Moment.BOSS : weapon.is(Items.MACE) ? Moment.MACE : Moment.KILL;
+		add(score, weapon, moment, name);
 	}
 
 	/** Called when a totem of undying saved an entity. */
 	public void totemUsed(Entity entity) {
 		if (entity == Minecraft.getInstance().player) {
-			add(90, new ItemStack(Items.TOTEM_OF_UNDYING), "NOT", "TODAY");
+			add(90, new ItemStack(Items.TOTEM_OF_UNDYING), Moment.TOTEM, null);
 		}
 	}
 
 	public void explosion(Vec3 center) {
 		LocalPlayer player = Minecraft.getInstance().player;
 		if (player != null && player.position().distanceTo(center) < EXPLOSION_RANGE) {
-			add(50, player.getMainHandItem(), "BOOM");
+			add(50, player.getMainHandItem(), Moment.BOOM, null);
 		}
 	}
 }

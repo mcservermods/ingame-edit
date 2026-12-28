@@ -68,9 +68,12 @@ public final class EditScreen extends Screen {
 			} else {
 				button(Component.translatable("ingameedit.show"), y, () -> Util.getPlatform().openPath(saved.getParent()));
 			}
-			button(Component.translatable("ingameedit.again"), y + BUTTON_STEP, this::playAgain);
-			button(Component.translatable("ingameedit.clips"), y + 2 * BUTTON_STEP,
-				() -> minecraft.setScreen(new ClipsScreen(InGameEdit.recorder())));
+			half(Component.translatable("ingameedit.again"), 0, y + BUTTON_STEP, this::playAgain);
+			half(Component.translatable("ingameedit.new_words"), 1, y + BUTTON_STEP, () -> InGameEdit.playFromMenu(minecraft, edit.style()));
+			half(Component.translatable("ingameedit.change_style"), 0, y + 2 * BUTTON_STEP,
+				() -> minecraft.setScreen(new StylesScreen(null)));
+			half(Component.translatable("ingameedit.clips"), 1, y + 2 * BUTTON_STEP,
+				() -> minecraft.setScreen(new ClipsScreen()));
 			button(CommonComponents.GUI_DONE, y + 3 * BUTTON_STEP, this::onClose);
 		}
 	}
@@ -78,6 +81,13 @@ public final class EditScreen extends Screen {
 	private void button(Component text, int y, Runnable action) {
 		addRenderableWidget(Button.builder(text, button -> action.run())
 			.bounds((width - BUTTON_WIDTH) / 2, y, BUTTON_WIDTH, 20).build());
+	}
+
+	/** One of two buttons next to each other. */
+	private void half(Component text, int column, int y, Runnable action) {
+		int wide = (BUTTON_WIDTH - 4) / 2;
+		addRenderableWidget(Button.builder(text, button -> action.run())
+			.bounds((width - BUTTON_WIDTH) / 2 + column * (wide + 4), y, wide, 20).build());
 	}
 
 	private void enter(State next) {
@@ -183,7 +193,8 @@ public final class EditScreen extends Screen {
 		} else {
 			var lines = font.split(status, Math.min(width - 20, 360));
 			int line = y - 12 - lines.size() * (font.lineHeight + 1);
-			graphics.drawCenteredString(font, title, width / 2, line - 20, 0xFFFFFFFF);
+			graphics.drawCenteredString(font, Component.translatable("ingameedit.style_edit",
+				Component.translatable("ingameedit.style." + edit.style().id())), width / 2, line - 20, 0xFFFFFFFF);
 			for (var text : lines) {
 				graphics.drawCenteredString(font, text, width / 2, line, 0xFFB8B8B8);
 				line += font.lineHeight + 1;

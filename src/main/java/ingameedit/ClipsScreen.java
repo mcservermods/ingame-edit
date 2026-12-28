@@ -1,101 +1,114 @@
 package ingameedit;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
-/** Shows all clips as moving previews. Deleted ones can be brought back until the screen closes. */
+/** Shows all clips as moving previews. Deleted ones can be brought back until the player leaves for the game. */
 public final class ClipsScreen extends Screen {
-	private static final int TOP = 30;
-	private static final int BOTTOM = 34;
+	private static final int TOP = 26;
+	private static final int BOTTOM = 32;
 	private static final int GAP = 6;
-	private static final int DELETE_HEIGHT = 16;
-	private static final int FOOTER_WIDTH = 120;
+	private static final int ROW = 16;
+	/** Two rows of buttons under each preview. */
+	private static final int BUTTONS = 2 * ROW + 1;
 
-	private final Recorder recorder;
-	private final List<Clip> clips;
-	private final Set<Integer> deleted = new HashSet<>();
+	private final Recorder recorder = InGameEdit.recorder();
+	private final Config config = InGameEdit.config();
+	private List<Clip> clips = recorder.clips();
+	private final Set<Clip> deleted = new HashSet<>();
 	private final long opened = System.nanoTime();
 
 	private int columns = 1;
 	private int previewWidth;
 	private int previewHeight;
 	private Button watch;
+	private ViewTexture texture;
+	/** The player went on to another menu and will be back. */
+	private boolean away;
 
-	/** Lets the game's menu drawing show a recorded frame. The frame still belongs to the recorder. */
-	private static final class Preview extends AbstractTexture {
-		private Preview() {
-			sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-		}
-
-		private void show(GpuTextureView view) {
-			textureView = view;
-		}
-
-		@Override
-		public void close() {
-			textureView = null;
-		}
-	}
-
-	private Preview[] previews = {};
-
-	ClipsScreen(Recorder recorder) {
+	ClipsScreen() {
 		super(Component.translatable("ingameedit.clips"));
-		this.recorder = recorder;
-		clips = recorder.clips();
-	}
-
-	private static Identifier previewId(int index) {
-		return InGameEdit.id("preview/" + index);
 	}
 
 	@Override
 	public void added() {
 		super.added();
-		previews = new Preview[clips.size()];
-		for (int i = 0; i < previews.length; i++) {
-			previews[i] = new Preview();
-			minecraft.getTextureManager().register(previewId(i), previews[i]);
-		}
+		away = false;
+		texture = new ViewTexture("clips");
 	}
 
 	@Override
 	protected void init() {
+		clips = recorder.clips();
 		layout();
 		for (int i = 0; i < clips.size(); i++) {
-			int index = i;
-			addRenderableWidget(Button.builder(deleteText(i), button -> {
-				if (!deleted.remove(index)) {
-					deleted.add(index);
+			Clip clip = clips.get(i);
+			int x = x(i);
+			int y = y(i) + previewHeight + 1;
+			int arrow = Math.min(16, previewWidth / 5);
+			small("<", x, y, arrow, i > 0, () -> move(clip, -1));
+			small(">", x + previewWidth - arrow, y, arrow, i < clips.size() - 1, () -> move(clip, 1));
+			Button edit = addRenderableWidget(Button.builder(Component.translatable("ingameedit.edit"), button -> open(new ClipEditScreen(this, clip)))
+				.bounds(x + arrow, y, previewWidth - 2 * arrow, ROW).build());
+			edit.active = !deleted.contains(clip);
+			addRenderableWidget(Button.builder(deleteText(clip), button -> {
+				if (!deleted.remove(clip)) {
+					deleted.add(clip);
 				}
-				button.setMessage(deleteText(index));
+				button.setMessage(deleteText(clip));
+				edit.active = !deleted.contains(clip);
 				watch.active = kept() > 0;
-			}).bounds(x(i), y(i) + previewHeight + 1, previewWidth, DELETE_HEIGHT).build());
+			}).bounds(x, y + ROW, previewWidth, ROW).build());
 		}
-		int footer = height - BOTTOM + 8;
-		watch = addRenderableWidget(Button.builder(Component.translatable("ingameedit.watch"), button -> {
-			onClose();
-			InGameEdit.play(minecraft);
-		}).bounds(width / 2 - FOOTER_WIDTH - 2, footer, FOOTER_WIDTH, 20).build());
+
+		int wide = Math.min(100, (width - 20 - 3 * 4) / 4);
+		int left = (width - 4 * wide - 3 * 4) / 2;
+		watch = footer(Component.translatable("ingameedit.watch"), left, wide, () -> {
+			deleteNow();
+			InGameEdit.playFromMenu(minecraft, null);
+		});
 		watch.active = kept() > 0;
-		addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
-			.bounds(width / 2 + 2, footer, FOOTER_WIDTH, 20).build());
+		footer(Component.translatable("ingameedit.styles"), left + wide + 4, wide, () -> open(new StylesScreen(this)));
+		footer(Component.translatable("ingameedit.settings"), left + 2 * (wide + 4), wide, () -> open(new SettingsScreen(this)));
+		footer(CommonComponents.GUI_DONE, left + 3 * (wide + 4), wide, this::onClose);
 	}
 
-	private Component deleteText(int index) {
-		return Component.translatable(deleted.contains(index) ? "ingameedit.undo" : "ingameedit.delete");
+	private void small(String text, int x, int y, int wide, boolean active, Runnable action) {
+		Button button = addRenderableWidget(Button.builder(Component.literal(text), pressed -> action.run())
+			.bounds(x, y, wide, ROW).tooltip(Tooltip.create(Component.translatable("ingameedit.move"))).build());
+		button.active = active;
+	}
+
+	private Button footer(Component text, int x, int wide, Runnable action) {
+		return addRenderableWidget(Button.builder(text, button -> action.run()).bounds(x, height - BOTTOM + 7, wide, 20).build());
+	}
+
+	private void open(Screen next) {
+		away = true;
+		minecraft.setScreen(next);
+	}
+
+	/** Whoever moves clips wants to see them in that order. */
+	private void move(Clip clip, int step) {
+		recorder.move(clip, step);
+		if (!config.myOrder) {
+			config.myOrder = true;
+			config.save();
+		}
+		rebuildWidgets();
+	}
+
+	private Component deleteText(Clip clip) {
+		return Component.translatable(deleted.contains(clip) ? "ingameedit.undo" : "ingameedit.delete");
 	}
 
 	private int kept() {
@@ -112,7 +125,7 @@ public final class ClipsScreen extends Screen {
 		for (int c = 1; c <= clips.size(); c++) {
 			int rows = (clips.size() + c - 1) / c;
 			int maxWidth = (width - 20 - (c - 1) * GAP) / c;
-			int maxHeight = (height - TOP - BOTTOM - (rows - 1) * GAP) / rows - DELETE_HEIGHT - 1;
+			int maxHeight = (height - TOP - BOTTOM - (rows - 1) * GAP) / rows - BUTTONS - 1;
 			int w = Math.min(maxWidth, (int) (maxHeight * aspect));
 			if (w > previewWidth) {
 				previewWidth = w;
@@ -120,7 +133,7 @@ public final class ClipsScreen extends Screen {
 			}
 		}
 		// Not gigantic when there are only one or two clips.
-		previewWidth = Math.max(1, Math.min(previewWidth, Math.min(width / 2, (int) (height / 2 * aspect))));
+		previewWidth = Math.max(24, Math.min(previewWidth, Math.min(width / 2, (int) (height / 2 * aspect))));
 		previewHeight = Math.max(1, Math.round(previewWidth / aspect));
 	}
 
@@ -133,7 +146,7 @@ public final class ClipsScreen extends Screen {
 
 	private int y(int index) {
 		int rows = (clips.size() + columns - 1) / columns;
-		int cell = previewHeight + 1 + DELETE_HEIGHT + GAP;
+		int cell = previewHeight + 1 + BUTTONS + GAP;
 		int free = height - TOP - BOTTOM - rows * cell + GAP;
 		return TOP + Math.max(0, free / 2) + index / columns * cell;
 	}
@@ -142,7 +155,7 @@ public final class ClipsScreen extends Screen {
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		super.render(graphics, mouseX, mouseY, partialTick);
 		Component heading = clips.isEmpty() ? title : Component.translatable("ingameedit.clips_count", kept());
-		graphics.drawCenteredString(font, heading, width / 2, 12, 0xFFFFFFFF);
+		graphics.drawCenteredString(font, heading, width / 2, 10, 0xFFFFFFFF);
 		if (clips.isEmpty()) {
 			int line = height / 2 - 20;
 			for (var text : font.split(Component.translatable("ingameedit.no_clips"), Math.min(width - 20, 300))) {
@@ -162,31 +175,25 @@ public final class ClipsScreen extends Screen {
 		int top = y(index);
 		int right = left + previewWidth;
 		int bottom = top + previewHeight;
-		boolean gone = deleted.contains(index);
+		boolean gone = deleted.contains(clip);
 
 		double length = Math.max(0.1, clip.end() - clip.start());
 		double time = gone ? 0 : (System.nanoTime() - opened) / 1e9 % length;
-		previews[index].show(clip.frames().get((int) clip.frameAt(clip.start() + time)).view);
-		// Recorded frames start with the bottom row.
-		graphics.blit(previewId(index), left, top, right, bottom, 0, 1, 1, 0);
+		texture.draw(graphics, clip.frames().get((int) clip.frameAt(clip.start() + time)).view, left, top, right, bottom);
 
 		if (gone) {
 			graphics.fill(left, top, right, bottom, 0xC8101014);
 			label(graphics, Component.translatable("ingameedit.deleted").getString(), left, (top + bottom - font.lineHeight) / 2, 0xFFFF5555);
 		} else if (previewHeight >= 30) {
 			graphics.fill(left, bottom - font.lineHeight - 3, right, bottom, 0x90000000);
-			label(graphics, name(clip), left, bottom - font.lineHeight - 1, 0xFFFFFFFF);
+			label(graphics, (clip.favorite ? "\u2605 " : "") + name(clip).getString(), left, bottom - font.lineHeight - 1,
+				clip.edited() ? 0xFFFFE27A : 0xFFFFFFFF);
 		}
 	}
 
-	private static String name(Clip clip) {
-		List<String> words = clip.words();
-		if (words.isEmpty()) {
-			return Component.translatable("ingameedit.manual").getString();
-		}
-		// The edit says "Zombie DELETED", which would be confusing next to a delete button.
-		return List.of("DELETED", "ELIMINATED", "DEFEATED").contains(words.getLast())
-			? Component.translatable("ingameedit.kill", words.getFirst()).getString() : String.join(" ", words);
+	static Component name(Clip clip) {
+		return clip.subject() != null ? Component.translatable("ingameedit.kill", clip.subject())
+			: Component.translatable("ingameedit.moment." + clip.moment().name().toLowerCase(Locale.ROOT));
 	}
 
 	private void label(GuiGraphics graphics, String text, int left, int y, int color) {
@@ -199,13 +206,16 @@ public final class ClipsScreen extends Screen {
 		graphics.fill(0, 0, width, height, 0xFF101014);
 	}
 
+	void deleteNow() {
+		deleted.forEach(recorder::delete);
+		deleted.clear();
+	}
+
 	@Override
 	public void removed() {
-		for (int i = 0; i < previews.length; i++) {
-			minecraft.getTextureManager().release(previewId(i));
+		texture.close();
+		if (!away) {
+			deleteNow();
 		}
-		previews = new Preview[0];
-		deleted.forEach(index -> recorder.delete(clips.get(index)));
-		deleted.clear();
 	}
 }

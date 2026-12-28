@@ -14,8 +14,9 @@ public final class BeatFinder {
 	/**
 	 * @param bpmOverride   tempo to use, or 0 to detect it
 	 * @param startOverride second of the song where the edit starts, or a negative number to detect it
+	 * @param time          structure of the edit
 	 */
-	public static Track cut(short[] stereo, int rate, float bpmOverride, float startOverride) {
+	public static Track cut(short[] stereo, int rate, float bpmOverride, float startOverride, Timeline time) {
 		int frames = stereo.length / 2;
 		int hops = frames / HOP;
 		if (hops < 16) {
@@ -60,14 +61,14 @@ public final class BeatFinder {
 		if (startOverride >= 0) {
 			start = Math.min(startOverride, Math.max(0, length - 1));
 		} else {
-			start = findDrop(energy, hopSeconds, phase, beat, length) - Timeline.DROP * beat;
+			start = findDrop(energy, hopSeconds, phase, beat, length, time) - time.drop() * beat;
 		}
 
-		int outFrames = (int) ((Timeline.END * beat + 0.5) * rate);
+		int outFrames = (int) ((time.end() * beat) * rate);
 		int from = (int) Math.round(start * rate);
 		short[] out = new short[outFrames * 2];
 		int fadeIn = rate / 50;
-		int fadeOut = (int) ((Timeline.END - Timeline.OUTRO) * beat * rate);
+		int fadeOut = (int) ((time.end() - time.outro()) * beat * rate);
 		for (int i = 0; i < outFrames; i++) {
 			int source = from + i;
 			if (source < 0 || source >= frames) {
@@ -88,7 +89,7 @@ public final class BeatFinder {
 		mean = mean / onset.length + 1e-9;
 
 		double bestScore = -1;
-		double bestBpm = bpmOverride > 0 ? bpmOverride : Synth.BPM;
+		double bestBpm = bpmOverride > 0 ? bpmOverride : 130;
 		double bestPhase = 0;
 		// Half a minute from the middle is enough for a steady tempo and keeps the grid from drifting.
 		int window = Math.min(onset.length, (int) (40 / hopSeconds));
@@ -134,18 +135,19 @@ public final class BeatFinder {
 	}
 
 	/** The drop is the beat with the biggest jump in loudness between the bars before it and the bars after it. */
-	private static double findDrop(float[] energy, double hopSeconds, double phase, double beat, double length) {
+	private static double findDrop(float[] energy, double hopSeconds, double phase, double beat, double length,
+								   Timeline time) {
 		double[] sum = new double[energy.length + 1];
 		for (int i = 0; i < energy.length; i++) {
 			sum[i + 1] = sum[i] + energy[i];
 		}
 		double best = Double.NEGATIVE_INFINITY;
-		double bestTime = phase + Math.ceil((Timeline.DROP * beat - phase) / beat) * beat;
+		double bestTime = phase + Math.ceil((time.drop() * beat - phase) / beat) * beat;
 		for (double t = phase; t < length; t += beat) {
-			if (t - Timeline.DROP * beat < -0.02) {
+			if (t - time.drop() * beat < -0.02) {
 				continue;
 			}
-			if (t + (Timeline.OUTRO - Timeline.DROP) * beat > length) {
+			if (t + (time.outro() - time.drop()) * beat > length) {
 				break;
 			}
 			double before = average(sum, hopSeconds, t - 6 * beat, t);

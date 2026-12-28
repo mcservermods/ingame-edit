@@ -16,6 +16,8 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Stream;
 
 public final class InGameEdit implements ClientModInitializer {
 	public static final String ID = "ingameedit";
@@ -29,6 +31,8 @@ public final class InGameEdit implements ClientModInitializer {
 	private static KeyMapping clipKey;
 	private static KeyMapping clipsKey;
 	private static boolean waitingForSong;
+	/** What "surprise me" plays next. Known in advance so that its song can be loaded. */
+	private static Style surprise;
 
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(ID, path);
@@ -46,13 +50,32 @@ public final class InGameEdit implements ClientModInitializer {
 		return highlights;
 	}
 
+	public static Soundtrack soundtrack() {
+		return soundtrack;
+	}
+
+	/** The style that plays next. Its song starts to load if it has not yet. */
+	static Style prepare() {
+		if (surprise == null) {
+			surprise = otherThan(null);
+		}
+		Style style = Config.SURPRISE.equals(config.style) ? surprise : Style.byId(config.style);
+		soundtrack.get(style);
+		return style;
+	}
+
+	private static Style otherThan(Style last) {
+		List<Style> others = Stream.of(Style.values()).filter(style -> style != last).toList();
+		return others.get(ThreadLocalRandom.current().nextInt(others.size()));
+	}
+
 	@Override
 	public void onInitializeClient() {
 		config = Config.load();
 		recorder = new Recorder(config);
 		highlights = new Highlights(recorder, config);
 		soundtrack = new Soundtrack(config);
-		soundtrack.get(); // Start loading now so that the first edit opens at once.
+		prepare(); // Start loading now so that the first edit opens at once.
 
 		KeyMapping.Category category = KeyMapping.Category.register(id("main"));
 		playKey = KeyBindingHelper.registerKeyBinding(
@@ -73,20 +96,22 @@ public final class InGameEdit implements ClientModInitializer {
 			}
 		}
 		while (playKey.consumeClick()) {
-			play(minecraft);
+			play(minecraft, null);
 		}
 		while (clipsKey.consumeClick()) {
 			if (minecraft.level != null && minecraft.screen == null) {
-				minecraft.setScreen(new ClipsScreen(recorder));
+				minecraft.setScreen(new ClipsScreen());
 			}
 		}
 	}
 
-	static void play(Minecraft minecraft) {
+	/**  wanted null for the style from the settings */
+	private static void play(Minecraft minecraft, Style wanted) {
 		if (waitingForSong || minecraft.level == null || minecraft.screen != null) {
 			return;
 		}
-		CompletableFuture<Track> song = soundtrack.get();
+		Style style = wanted != null ? wanted : prepare();
+		CompletableFuture<Track> song = soundtrack.get(style);
 		waitingForSong = true;
 		if (!song.isDone()) {
 			message(minecraft, Component.translatable("ingameedit.loading"));
@@ -98,12 +123,22 @@ public final class InGameEdit implements ClientModInitializer {
 				return;
 			}
 			if (minecraft.level != null && minecraft.screen == null) {
-				open(minecraft, track);
+				open(minecraft, track, style);
 			}
 		}, minecraft);
 	}
 
-	private static void open(Minecraft minecraft, Track track) {
+	/**
+	 * Leaves the current menu and plays a new edit.
+	 *
+	 * @param style null for the one from the settings
+	 */
+	static void playFromMenu(Minecraft minecraft, Style style) {
+		minecraft.setScreen(null);
+		play(minecraft, style);
+	}
+
+	private static void open(Minecraft minecraft, Track track, Style style) {
 		if (soundtrack.failedFile() != null) {
 			message(minecraft, Component.translatable("ingameedit.song_failed", soundtrack.failedFile()));
 		}
@@ -112,7 +147,12 @@ public final class InGameEdit implements ClientModInitializer {
 			message(minecraft, Component.translatable("ingameedit.nothing", playKey.getTranslatedKeyMessage()));
 			return;
 		}
-		minecraft.setScreen(new EditScreen(new Edit(minecraft, clips, track, config)));
+		minecraft.setScreen(new EditScreen(new Edit(minecraft, clips, track, config, style,
+			ThreadLocalRandom.current().nextLong())));
+		if (style == surprise) {
+			surprise = otherThan(style);
+			prepare();
+		}
 	}
 
 	private static void message(Minecraft minecraft, Component text) {

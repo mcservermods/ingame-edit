@@ -25,7 +25,12 @@ void main() {
     float inAspect = Place.w;
 
     // Centred coordinates, y from -0.5 to 0.5.
-    vec2 p = texCoord - 0.5;
+    vec2 screen = texCoord;
+    if (Look.x > 0.0) {
+        vec2 cells = vec2(floor(Look.x * outAspect), Look.x);
+        screen = (floor(screen * cells) + 0.5) / cells;
+    }
+    vec2 p = screen - 0.5;
     p.x *= outAspect;
     p *= 1.0 - Lens.x * (0.35 - dot(p, p));
     float s = sin(Frame.z);
@@ -56,6 +61,11 @@ void main() {
     color = mix(vec3(luma), color, Grade.x);
     color = (color - 0.5) * Grade.y + 0.5;
     color *= Grade.z;
+
+    // Cool shadows and warm highlights, like in films.
+    float tone = clamp(luma, 0.0, 1.0);
+    color *= mix(vec3(1.0), mix(vec3(0.72, 1.02, 1.16), vec3(1.16, 1.00, 0.78), smoothstep(0.15, 0.75, tone)), Look.w);
+
     color = max(color, 0.0);
 
     // Tinting keeps blacks black and lets highlights burn towards the colour.

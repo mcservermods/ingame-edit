@@ -23,6 +23,10 @@ void main() {
 
     float grain = fract(sin(dot(gl_FragCoord.xy + Glow.w * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     color += grain * Pass.z;
+    color *= 1.0 - Look.z * (0.5 + 0.5 * sin(texCoord.y * 240.0 * 6.2831853));
     color *= 1.0 - Lens.w;
+    if (abs(texCoord.y - 0.5) > 0.5 - Look.y) {
+        color = vec3(0.0);
+    }
     fragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }

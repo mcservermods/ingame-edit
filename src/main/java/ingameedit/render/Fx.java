@@ -29,6 +29,13 @@ public final class Fx {
 	public float glowThreshold;
 	public float time;
 	public float grain;
+	/** Rows of big pixels, 0 = off. */
+	public float pixels;
+	/** Height of the black bars at the top and bottom. */
+	public float bars;
+	public float scanlines;
+	/** Teal shadows and orange highlights. */
+	public float split;
 	float stepX;
 	float stepY;
 }
