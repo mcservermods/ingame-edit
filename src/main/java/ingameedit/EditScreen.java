@@ -1,15 +1,16 @@
 package ingameedit;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.InputConstants;
 import ingameedit.video.VideoExport;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
 
 import java.nio.file.Path;
 
@@ -57,8 +58,11 @@ public final class EditScreen extends Screen {
 
 	@Override
 	protected void init() {
-		GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR,
-			state == State.PLAYING ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL);
+		if (state == State.PLAYING) {
+			SDLMouse.SDL_HideCursor();
+		} else {
+			SDLMouse.SDL_ShowCursor();
+		}
 		int y = height / 2;
 		if (state == State.SAVING) {
 			button(CommonComponents.GUI_CANCEL, y + BUTTON_STEP, this::cancel);
@@ -66,14 +70,14 @@ public final class EditScreen extends Screen {
 			if (saved == null) {
 				button(Component.translatable("ingameedit.download"), y, this::save);
 			} else {
-				button(Component.translatable("ingameedit.show"), y, () -> Util.getPlatform().openPath(saved.getParent()));
+				button(Component.translatable("ingameedit.show"), y, () -> Blaze3D.openPath(saved.getParent()));
 			}
 			half(Component.translatable("ingameedit.again"), 0, y + BUTTON_STEP, this::playAgain);
 			half(Component.translatable("ingameedit.new_words"), 1, y + BUTTON_STEP, () -> InGameEdit.playFromMenu(minecraft, edit.style()));
 			half(Component.translatable("ingameedit.change_style"), 0, y + 2 * BUTTON_STEP,
-				() -> minecraft.setScreen(new StylesScreen(null)));
+				() -> minecraft.gui.setScreen(new StylesScreen(null)));
 			half(Component.translatable("ingameedit.clips"), 1, y + 2 * BUTTON_STEP,
-				() -> minecraft.setScreen(new ClipsScreen()));
+				() -> minecraft.gui.setScreen(new ClipsScreen()));
 			button(CommonComponents.GUI_DONE, y + 3 * BUTTON_STEP, this::onClose);
 		}
 	}
@@ -107,7 +111,7 @@ public final class EditScreen extends Screen {
 			enter(State.MENU);
 			return;
 		}
-		RenderTarget screen = minecraft.getMainRenderTarget();
+		RenderTarget screen = minecraft.gameRenderer.mainRenderTarget();
 		saved = null;
 		export = edit.export(screen.width / (double) screen.height);
 		enter(State.SAVING);
@@ -149,11 +153,11 @@ public final class EditScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (event.key() == GLFW.GLFW_KEY_S && state != State.SAVING && saved == null) {
+		if (event.key() == InputConstants.KEY_S && state != State.SAVING && saved == null) {
 			save();
 			return true;
 		}
-		if (event.key() == GLFW.GLFW_KEY_ESCAPE && state == State.SAVING) {
+		if (event.key() == InputConstants.KEY_ESCAPE && state == State.SAVING) {
 			cancel();
 			return true;
 		}
@@ -162,7 +166,7 @@ public final class EditScreen extends Screen {
 
 	@Override
 	public void removed() {
-		GLFW.glfwSetInputMode(minecraft.getWindow().handle(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+		SDLMouse.SDL_ShowCursor();
 		stopExport();
 		edit.close();
 	}
@@ -177,15 +181,15 @@ public final class EditScreen extends Screen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		if (state == State.PLAYING) {
 			return;
 		}
-		super.render(graphics, mouseX, mouseY, partialTick);
+		super.extractRenderState(graphics);
 		int y = height / 2;
 		if (state == State.SAVING) {
 			float progress = export.progress();
-			graphics.drawCenteredString(font, Component.translatable("ingameedit.saving", (int) (progress * 100)),
+			graphics.centeredText(font, Component.translatable("ingameedit.saving", (int) (progress * 100)),
 				width / 2, y - 16, 0xFFFFFFFF);
 			int left = (width - BUTTON_WIDTH) / 2;
 			graphics.fill(left, y, left + BUTTON_WIDTH, y + 6, 0xFF3A3A3A);
@@ -193,17 +197,17 @@ public final class EditScreen extends Screen {
 		} else {
 			var lines = font.split(status, Math.min(width - 20, 360));
 			int line = y - 12 - lines.size() * (font.lineHeight + 1);
-			graphics.drawCenteredString(font, Component.translatable("ingameedit.style_edit",
+			graphics.centeredText(font, Component.translatable("ingameedit.style_edit",
 				Component.translatable("ingameedit.style." + edit.style().id())), width / 2, line - 20, 0xFFFFFFFF);
 			for (var text : lines) {
-				graphics.drawCenteredString(font, text, width / 2, line, 0xFFB8B8B8);
+				graphics.centeredText(font, text, width / 2, line, 0xFFB8B8B8);
 				line += font.lineHeight + 1;
 			}
 		}
 	}
 
 	@Override
-	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		if (state != State.PLAYING) {
 			graphics.fill(0, 0, width, height, 0xFF101014);
 		}

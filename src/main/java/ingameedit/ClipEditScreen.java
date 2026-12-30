@@ -1,6 +1,6 @@
 package ingameedit;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -23,7 +23,6 @@ public final class ClipEditScreen extends MenuScreen {
 	private final Clip clip;
 	/** With "surprise me", the preview has to pick something. */
 	private final Style style;
-	private ViewTexture texture;
 	private LivePreview preview;
 	private TrimBar bar;
 	private Button wordsButton;
@@ -48,8 +47,7 @@ public final class ClipEditScreen extends MenuScreen {
 	@Override
 	public void added() {
 		super.added();
-		texture = new ViewTexture("clip");
-		preview = new LivePreview("live", List.of(clip), 0, style);
+		preview = new LivePreview(List.of(clip), 0, style);
 	}
 
 	@Override
@@ -94,7 +92,7 @@ public final class ClipEditScreen extends MenuScreen {
 			step -> Component.translatable("ingameedit.zoom", number(Clip.ZOOMS[step]) + "x"),
 			step -> clip.zoom = Clip.ZOOMS[step]));
 
-		bar = addRenderableWidget(new TrimBar(font, clip, texture, MARGIN, barTop, inner, barHeight));
+		bar = addRenderableWidget(new TrimBar(font, clip, MARGIN, barTop, inner, barHeight));
 
 		int wide = Math.min(120, (inner - 4) / 2);
 		button(Component.translatable("ingameedit.reset"), width / 2 - wide - 2, height - FOOTER + 3, wide, 20, () -> {
@@ -159,9 +157,9 @@ public final class ClipEditScreen extends MenuScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		super.render(graphics, mouseX, mouseY, partialTick);
-		graphics.drawCenteredString(font, ClipsScreen.name(clip), width / 2, 5, 0xFFFFFFFF);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
+		graphics.centeredText(font, ClipsScreen.name(clip), width / 2, 5, 0xFFFFFFFF);
 		int right = previewLeft + previewWidth;
 		int bottom = previewTop + previewHeight;
 		double dragged = bar.draggedTime();
@@ -170,13 +168,12 @@ public final class ClipEditScreen extends MenuScreen {
 		} else {
 			// The plain picture under the handle, to find the exact moment.
 			Frame frame = clip.frames().get((int) Math.round(clip.frameAt(dragged)));
-			texture.draw(graphics, frame.view, previewLeft, previewTop, right, bottom);
+			Pictures.draw(graphics, frame.view, previewLeft, previewTop, right, bottom);
 		}
 	}
 
 	@Override
 	public void removed() {
 		preview.close();
-		texture.close();
 	}
 }

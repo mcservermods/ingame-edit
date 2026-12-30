@@ -2,7 +2,6 @@ package ingameedit.mixin;
 
 import ingameedit.EditScreen;
 import ingameedit.InGameEdit;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Final;
@@ -20,24 +19,24 @@ abstract class GameRendererMixin {
 	private Minecraft minecraft;
 
 	/** The edit covers the whole screen, so the world behind it does not need to be drawn. */
-	@ModifyVariable(method = "render", at = @At("HEAD"), argsOnly = true)
+	@ModifyVariable(method = "extract", at = @At("HEAD"), argsOnly = true)
 	private boolean ingameedit$skipLevel(boolean renderLevel) {
-		return renderLevel && !(minecraft.screen instanceof EditScreen);
+		return renderLevel && !(minecraft.gui.screen() instanceof EditScreen);
 	}
 
 	@Inject(method = "render", at = @At(value = "INVOKE",
-		target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
+		target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel()V",
 		shift = At.Shift.AFTER))
-	private void ingameedit$capture(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
-		if (minecraft.screen == null && !minecraft.isPaused()) {
-			InGameEdit.recorder().capture(minecraft.getMainRenderTarget());
+	private void ingameedit$capture(CallbackInfo ci) {
+		if (minecraft.gui.screen() == null && !minecraft.isPaused()) {
+			InGameEdit.recorder().capture(minecraft.gameRenderer.mainRenderTarget());
 		}
 	}
 
 	@Inject(method = "render", at = @At("TAIL"))
-	private void ingameedit$draw(DeltaTracker deltaTracker, boolean renderLevel, CallbackInfo ci) {
-		if (minecraft.screen instanceof EditScreen screen) {
-			screen.draw(minecraft.getMainRenderTarget());
+	private void ingameedit$draw(CallbackInfo ci) {
+		if (minecraft.gui.screen() instanceof EditScreen screen) {
+			screen.draw(minecraft.gameRenderer.mainRenderTarget());
 		}
 	}
 }

@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
 base { archivesName = "ingame-edit-mc${project.minecraft_version}" }
@@ -24,9 +24,8 @@ fabricApi {
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	// MP3 decoder, bundled inside the mod.
 	implementation include('javazoom:jlayer:1.0.1')
 }
@@ -37,42 +36,42 @@ processResources {
 	filesMatching('fabric.mod.json') { expand 'version': version }
 }
 
-tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8' }
 
 java {
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
+// Both tests take -Pgraphics=opengl or vulkan. The default is the one that the game picks.
+if (project.hasProperty('graphics')) {
+	loom.runs.named('clientGameTest') { programArgs('--graphicsBackend', project.property('graphics')) }
+}
+
 // Runs the same test with the release jar outside the development environment, together with Sodium.
 configurations { testMods }
 
 dependencies {
 	testMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 	testMods fabricApi.module('fabric-client-gametest-api-v1', project.fabric_api_version)
-	testMods 'maven.modrinth:sodium:mc1.21.11-0.8.14-fabric'
+	testMods 'maven.modrinth:sodium:mc26.4-0.9.4-fabric'
 }
 configurations.testMods.transitive = false
 
 tasks.register('gametestJar', Jar) {
 	from sourceSets.gametest.output
-	archiveClassifier = 'gametest-dev'
-	destinationDirectory = layout.buildDirectory.dir('devlibs')
-}
-
-tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
-	inputFile = tasks.named('gametestJar', Jar).flatMap { it.archiveFile }
-	classpath.from(sourceSets.gametest.compileClasspath)
 	archiveClassifier = 'gametest'
 	destinationDirectory = layout.buildDirectory.dir('gametest')
-	addNestedDependencies = false
 }
 
 tasks.register('runReleaseTest', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-	mods.from(configurations.testMods, tasks.named('remapGametestJar'))
+	mods.from(configurations.testMods, tasks.named('gametestJar'))
 	runDir = layout.buildDirectory.dir('run/releaseTest')
 	jvmArgs.addAll('-Dfabric.client.gametest', '-Xmx2G')
 	// Optional: gradlew runReleaseTest -PtestSong=path/to/song.mp3
 	if (project.hasProperty('testSong')) {
 		jvmArgs.add("-Dingameedit.testSong=${project.property('testSong')}")
+	}
+	if (project.hasProperty('graphics')) {
+		programArgs.addAll('--graphicsBackend', project.property('graphics'))
 	}
 }

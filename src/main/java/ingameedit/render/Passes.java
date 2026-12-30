@@ -1,27 +1,33 @@
 package ingameedit.render;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuSampler;
-import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import ingameedit.Frame;
 import ingameedit.InGameEdit;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
 
+import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 
 /** Everything that talks to the graphics card. Draws into an offscreen scene and then onto the game's screen. */
 public final class Passes implements AutoCloseable {
@@ -38,10 +44,10 @@ public final class Passes implements AutoCloseable {
 		.withLocation(InGameEdit.id("pipeline/mesh"))
 		.withVertexShader(InGameEdit.id("core/mesh"))
 		.withFragmentShader(InGameEdit.id("core/mesh"))
-		.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.TRIANGLES)
-		.withBlend(BlendFunction.TRANSLUCENT)
-		.withDepthTestFunction(DepthTestFunction.LEQUAL_DEPTH_TEST)
-		.withDepthWrite(true)
+		.withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+		.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+		.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+		.withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))
 		.withCull(false)
 		.build();
 
@@ -58,22 +64,26 @@ public final class Passes implements AutoCloseable {
 	private GpuBuffer uniforms;
 
 	private static RenderPipeline fullscreen(String name, boolean usesFx, String... samplers) {
-		RenderPipeline.Builder builder = RenderPipeline.builder()
-			.withLocation(InGameEdit.id("pipeline/" + name))
-			.withVertexShader("core/screenquad")
-			.withFragmentShader(InGameEdit.id("core/" + name))
-			.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
-			.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
-			.withDepthWrite(false)
-			.withCull(false)
-			.withoutBlend();
+		BindGroupLayout.Builder inputs = BindGroupLayout.builder();
 		for (String sampler : samplers) {
-			builder.withSampler(sampler);
+			inputs.withUniform(sampler, UniformType.COMBINED_IMAGE_SAMPLER);
 		}
 		if (usesFx) {
-			builder.withUniform("Fx", UniformType.UNIFORM_BUFFER);
+			inputs.withUniform("Fx", UniformType.UNIFORM_BUFFER);
 		}
-		return builder.build();
+		return RenderPipeline.builder()
+			.withLocation(InGameEdit.id("pipeline/" + name))
+			.withVertexShader("core/screentriangle")
+			.withFragmentShader(InGameEdit.id("core/" + name))
+			.withBindGroupLayout(inputs.build())
+			.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+			.withColorTargetState(ColorTargetState.DEFAULT)
+			.withCull(false)
+			.build();
+	}
+
+	private static void usePipeline(RenderPass pass, RenderPipeline pipeline) {
+		pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
 	}
 
 	private static GpuSampler linear() {
@@ -83,10 +93,10 @@ public final class Passes implements AutoCloseable {
 	/** Copies the screen into a (smaller) recorded frame. */
 	public static void capture(GpuTextureView from, GpuTextureView to) {
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-			.createRenderPass(() -> "In-game edit capture", to, OptionalInt.empty())) {
-			pass.setPipeline(CAPTURE);
-			pass.bindTexture("InSampler", from, linear());
-			pass.draw(0, 3);
+			.createRenderPass(() -> "In-game edit capture", RenderPassLayouts.COLOR_ONLY, to, Optional.empty())) {
+			usePipeline(pass, CAPTURE);
+			pass.setUniform("InSampler", from, linear());
+			pass.draw(3, 1, 0, 0);
 		}
 	}
 
@@ -95,15 +105,20 @@ public final class Passes implements AutoCloseable {
 		if (scene == null || scene.width != width || scene.height != height) {
 			close();
 			double aspect = width / (double) height;
-			scene = new TextureTarget("In-game edit scene", width, height, true);
-			output = new TextureTarget("In-game edit output", width, height, false);
-			near = new TextureTarget("In-game edit near glow", size(NEAR_HEIGHT, aspect), NEAR_HEIGHT, false);
-			nearTemp = new TextureTarget("In-game edit near glow 2", size(NEAR_HEIGHT, aspect), NEAR_HEIGHT, false);
-			wide = new TextureTarget("In-game edit wide glow", size(WIDE_HEIGHT, aspect), WIDE_HEIGHT, false);
-			wideTemp = new TextureTarget("In-game edit wide glow 2", size(WIDE_HEIGHT, aspect), WIDE_HEIGHT, false);
+			scene = new TextureTarget("In-game edit scene", width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+			output = target("In-game edit output", width, height);
+			near = target("In-game edit near glow", size(NEAR_HEIGHT, aspect), NEAR_HEIGHT);
+			nearTemp = target("In-game edit near glow 2", size(NEAR_HEIGHT, aspect), NEAR_HEIGHT);
+			wide = target("In-game edit wide glow", size(WIDE_HEIGHT, aspect), WIDE_HEIGHT);
+			wideTemp = target("In-game edit wide glow 2", size(WIDE_HEIGHT, aspect), WIDE_HEIGHT);
 		}
 		RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
-			scene.getColorTexture(), background, scene.getDepthTexture(), 1.0);
+			scene.getColorTexture(), new Vector4f((background >> 16 & 255) / 255f, (background >> 8 & 255) / 255f,
+				(background & 255) / 255f, (background >>> 24) / 255f), scene.getDepthTexture(), 1.0);
+	}
+
+	private static TextureTarget target(String name, int width, int height) {
+		return new TextureTarget(name, width, height, GpuFormat.RGBA8_UNORM, null);
 	}
 
 	private static int size(int height, double aspect) {
@@ -113,11 +128,11 @@ public final class Passes implements AutoCloseable {
 	public void clip(Frame a, Frame b, Fx fx) {
 		GpuBufferSlice slice = writeUniforms(fx);
 		try (RenderPass pass = pass("clip", scene.getColorTextureView())) {
-			pass.setPipeline(CLIP);
+			usePipeline(pass, CLIP);
 			pass.setUniform("Fx", slice);
-			pass.bindTexture("FrameA", a.view, linear());
-			pass.bindTexture("FrameB", b.view, linear());
-			pass.draw(0, 3);
+			pass.setUniform("FrameA", a.view, linear());
+			pass.setUniform("FrameB", b.view, linear());
+			pass.draw(3, 1, 0, 0);
 		}
 	}
 
@@ -160,10 +175,10 @@ public final class Passes implements AutoCloseable {
 			return;
 		}
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "In-game edit mesh",
-			to, OptionalInt.empty(), scene.getDepthTextureView(), OptionalDouble.empty())) {
-			pass.setPipeline(MESH);
-			pass.setVertexBuffer(0, mesh.vertices);
-			pass.draw(0, mesh.count);
+			RenderPassLayouts.COLOR_DEPTH, to, Optional.empty(), scene.getDepthTextureView(), OptionalDouble.empty())) {
+			usePipeline(pass, MESH);
+			pass.setVertexBuffer(0, mesh.vertices.slice());
+			pass.draw(mesh.count, 1, 0, 0);
 		}
 	}
 
@@ -182,12 +197,12 @@ public final class Passes implements AutoCloseable {
 		}
 		GpuBufferSlice slice = writeUniforms(fx);
 		try (RenderPass pass = pass("finish", output.getColorTextureView())) {
-			pass.setPipeline(FINISH);
+			usePipeline(pass, FINISH);
 			pass.setUniform("Fx", slice);
-			pass.bindTexture("InSampler", scene.getColorTextureView(), linear());
-			pass.bindTexture("NearSampler", near.getColorTextureView(), linear());
-			pass.bindTexture("WideSampler", wide.getColorTextureView(), linear());
-			pass.draw(0, 3);
+			pass.setUniform("InSampler", scene.getColorTextureView(), linear());
+			pass.setUniform("NearSampler", near.getColorTextureView(), linear());
+			pass.setUniform("WideSampler", wide.getColorTextureView(), linear());
+			pass.draw(3, 1, 0, 0);
 		}
 	}
 
@@ -196,16 +211,16 @@ public final class Passes implements AutoCloseable {
 		fx.stepY = stepY;
 		GpuBufferSlice slice = writeUniforms(fx);
 		try (RenderPass pass = pass("glow", to.getColorTextureView())) {
-			pass.setPipeline(pipeline);
+			usePipeline(pass, pipeline);
 			pass.setUniform("Fx", slice);
-			pass.bindTexture("InSampler", from.getColorTextureView(), linear());
-			pass.draw(0, 3);
+			pass.setUniform("InSampler", from.getColorTextureView(), linear());
+			pass.draw(3, 1, 0, 0);
 		}
 	}
 
 	private static RenderPass pass(String name, GpuTextureView to) {
 		return RenderSystem.getDevice().createCommandEncoder()
-			.createRenderPass(() -> "In-game edit " + name, to, OptionalInt.empty());
+			.createRenderPass(() -> "In-game edit " + name, RenderPassLayouts.COLOR_ONLY, to, Optional.empty());
 	}
 
 	private GpuBufferSlice writeUniforms(Fx fx) {

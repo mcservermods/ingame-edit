@@ -1,5 +1,6 @@
 package ingameedit.test;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import ingameedit.Clip;
 import ingameedit.ClipEditScreen;
 import ingameedit.ClipsScreen;
@@ -21,7 +22,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import javax.sound.sampled.AudioFileFormat;
 import javax.sound.sampled.AudioFormat;
@@ -58,7 +58,7 @@ public class EditGameTest implements FabricClientGameTest {
 		}
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			this.world = world;
-			world.getClientWorld().waitForChunksRender();
+			world.getConnection().waitForChunksRender();
 			defaults();
 			noHighlights();
 			fight();
@@ -102,9 +102,9 @@ public class EditGameTest implements FabricClientGameTest {
 	}
 
 	private EditScreen open() {
-		context.getInput().pressKey(GLFW.GLFW_KEY_J);
+		context.getInput().pressKey(InputConstants.KEY_J);
 		context.waitForScreen(EditScreen.class);
-		return context.computeOnClient(mc -> (EditScreen) mc.screen);
+		return context.computeOnClient(mc -> (EditScreen) mc.gui.screen());
 	}
 
 	private void shot(EditScreen screen, String name, double beat) {
@@ -129,8 +129,8 @@ public class EditGameTest implements FabricClientGameTest {
 	}
 
 	private void escapeTo(Class<? extends Screen> screen) {
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-		context.waitFor(mc -> screen == null ? mc.screen == null : screen.isInstance(mc.screen));
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(mc -> screen == null ? mc.gui.screen() == null : screen.isInstance(mc.gui.screen()));
 	}
 
 	private void otherStyles() {
@@ -166,18 +166,18 @@ public class EditGameTest implements FabricClientGameTest {
 	private void clickCard(String style) {
 		Component name = Component.translatable("ingameedit.style." + style);
 		double[] at = context.computeOnClient(mc -> {
-			var card = mc.screen.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
+			var card = mc.gui.screen().children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
 				.filter(widget -> widget.getMessage().equals(name)).findFirst().orElseThrow();
 			double scale = mc.getWindow().getGuiScale();
 			return new double[] {(card.getX() + card.getWidth() / 2.0) * scale, (card.getY() + card.getHeight() / 2.0) * scale};
 		});
 		context.getInput().setCursorPos(at[0], at[1]);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTick();
 	}
 
 	private void stylesMenu() {
-		context.getInput().pressKey(GLFW.GLFW_KEY_U);
+		context.getInput().pressKey(InputConstants.KEY_U);
 		context.waitForScreen(ClipsScreen.class);
 		context.clickScreenButton("ingameedit.styles");
 		context.waitForScreen(StylesScreen.class);
@@ -187,7 +187,7 @@ public class EditGameTest implements FabricClientGameTest {
 		clickCard("epic");
 		check(context.computeOnClient(mc -> InGameEdit.config().style).equals("epic"), "a click picks the style");
 		context.clickScreenButton("ingameedit.listen");
-		context.waitFor(mc -> mc.screen.children().stream().anyMatch(child -> child instanceof AbstractWidget widget
+		context.waitFor(mc -> mc.gui.screen().children().stream().anyMatch(child -> child instanceof AbstractWidget widget
 			&& widget.getMessage().equals(Component.translatable("ingameedit.stop"))), 400);
 		check(true, "the song of a style can be heard");
 		clickCard("surprise");
@@ -196,7 +196,7 @@ public class EditGameTest implements FabricClientGameTest {
 		String before = context.computeOnClient(mc -> InGameEdit.config().song);
 		Path own = FabricLoader.getInstance().getGameDir().resolve("dropped.wav").toAbsolutePath();
 		writeSong(own);
-		context.runOnClient(mc -> mc.screen.onFilesDrop(List.of(own)));
+		context.runOnClient(mc -> mc.gui.screen().onFilesDrop(List.of(own)));
 		context.waitTicks(20);
 		context.takeScreenshot("styles_song");
 		check(context.computeOnClient(mc -> InGameEdit.config().song).equals("dropped.wav")
@@ -240,7 +240,7 @@ public class EditGameTest implements FabricClientGameTest {
 
 	private int[] widget(int index, Class<?> type) {
 		return context.computeOnClient(mc -> {
-			var found = mc.screen.children().stream().filter(type::isInstance).map(AbstractWidget.class::cast).toList().get(index);
+			var found = mc.gui.screen().children().stream().filter(type::isInstance).map(AbstractWidget.class::cast).toList().get(index);
 			double scale = mc.getWindow().getGuiScale();
 			return new int[] {(int) (found.getX() * scale), (int) (found.getY() * scale),
 				(int) (found.getWidth() * scale), (int) (found.getHeight() * scale)};
@@ -250,7 +250,7 @@ public class EditGameTest implements FabricClientGameTest {
 	private void drag(int fromX, int toX, int y, String shot) {
 		context.getInput().setCursorPos(fromX, y);
 		context.waitTick();
-		context.getInput().holdMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTick();
 		context.getInput().setCursorPos((fromX + toX) / 2.0, y);
 		context.waitTick();
@@ -259,12 +259,12 @@ public class EditGameTest implements FabricClientGameTest {
 		if (shot != null) {
 			context.takeScreenshot(shot);
 		}
-		context.getInput().releaseMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTick();
 	}
 
 	private void editClip() {
-		context.getInput().pressKey(GLFW.GLFW_KEY_U);
+		context.getInput().pressKey(InputConstants.KEY_U);
 		context.waitForScreen(ClipsScreen.class);
 		Clip clip = clip(0);
 		Clip second = clip(1);
@@ -276,11 +276,11 @@ public class EditGameTest implements FabricClientGameTest {
 
 		int[] box = widget(0, EditBox.class);
 		context.getInput().setCursorPos(box[0] + box[2] / 2.0, box[1] + box[3] / 2.0);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.getInput().typeChars("watch this");
 		box = widget(1, EditBox.class);
 		context.getInput().setCursorPos(box[0] + box[2] / 2.0, box[1] + box[3] / 2.0);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.getInput().typeChars("wow!");
 		context.waitTick();
 		check(clip.firstWord.equals("watch this") && clip.hitWord.equals("wow!") && clip.words == Clip.Words.OWN, "own words");
@@ -303,7 +303,7 @@ public class EditGameTest implements FabricClientGameTest {
 			clip.speed = 0.5f;
 			clip.flip = true;
 			clip.favorite = true;
-			mc.screen.resize(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+			mc.gui.screen().resize(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
 		});
 		for (int i = 0; i < 4; i++) {
 			context.waitTicks(6);
@@ -325,9 +325,9 @@ public class EditGameTest implements FabricClientGameTest {
 		inSmallWindow(() -> context.takeScreenshot("clips_edited_small"));
 
 		// The second ">" belongs to the second clip, but the first one is the first that is active.
-		context.runOnClient(mc -> mc.screen.children().stream().filter(child -> child instanceof Button button && button.active
+		context.runOnClient(mc -> mc.gui.screen().children().stream().filter(child -> child instanceof Button button && button.active
 			&& button.getMessage().getString().equals(">")).map(Button.class::cast).findFirst().orElseThrow()
-			.onPress(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0)));
+			.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false)));
 		check(clip(0) == second && clip(1) == clip && context.computeOnClient(mc -> InGameEdit.config().myOrder), "clips can be moved");
 		escapeTo(null);
 
@@ -352,7 +352,7 @@ public class EditGameTest implements FabricClientGameTest {
 	}
 
 	private void recordingTime() {
-		context.getInput().pressKey(GLFW.GLFW_KEY_U);
+		context.getInput().pressKey(InputConstants.KEY_U);
 		context.waitForScreen(ClipsScreen.class);
 		context.clickScreenButton("ingameedit.settings");
 		context.waitForScreen(SettingsScreen.class);
@@ -360,11 +360,11 @@ public class EditGameTest implements FabricClientGameTest {
 		context.takeScreenshot("settings");
 		int[] before = widget(0, AbstractSliderButton.class);
 		context.getInput().setCursorPos(before[0] + before[2] * 0.4, before[1] + before[3] / 2.0);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTick();
 		int[] after = widget(1, AbstractSliderButton.class);
 		context.getInput().setCursorPos(after[0] + after[2] * 0.2, after[1] + after[3] / 2.0);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTick();
 		context.takeScreenshot("settings_long");
 		inSmallWindow(() -> context.takeScreenshot("settings_small"));
@@ -375,7 +375,7 @@ public class EditGameTest implements FabricClientGameTest {
 		check(wanted > 5, "the recording time can be changed, now " + wanted);
 		int count = clips();
 		play(200);
-		context.getInput().pressKey(GLFW.GLFW_KEY_K);
+		context.getInput().pressKey(InputConstants.KEY_K);
 		play(3);
 		check(clips() == count + 1, "a long clip was saved");
 		Clip clip = clip(count);
@@ -401,8 +401,8 @@ public class EditGameTest implements FabricClientGameTest {
 		check(clips() == 0, "no clips without highlights");
 		EditScreen screen = open();
 		shot(screen, "plain", 9.2);
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-		context.waitFor(mc -> mc.screen == null);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(mc -> mc.gui.screen() == null);
 		check(true, "edit works without highlights and escape closes it");
 	}
 
@@ -415,7 +415,7 @@ public class EditGameTest implements FabricClientGameTest {
 
 		command("summon minecraft:zombie ~ ~ ~2.5 {NoAI:1b,Rotation:[180f,0f]}");
 		play(25);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		play(35);
 		check(clips() == 1, "sword kill was clipped, clips=" + clips());
 
@@ -435,11 +435,11 @@ public class EditGameTest implements FabricClientGameTest {
 		command("summon minecraft:iron_golem ~ ~ ~2.5 {NoAI:1b,Rotation:[180f,0f]}");
 		command("tp @s ~ ~5 ~ 0 40");
 		play(9);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		play(45);
 		System.out.println("[EDITTEST] clips after mace: " + clips());
 
-		context.getInput().pressKey(GLFW.GLFW_KEY_K);
+		context.getInput().pressKey(InputConstants.KEY_K);
 		play(3);
 		check(clips() >= 4, "manual clip, clips=" + clips());
 	}
@@ -454,12 +454,12 @@ public class EditGameTest implements FabricClientGameTest {
 		for (double beat : beats) {
 			shot(screen, "beat", beat);
 		}
-		context.runOnClient(mc -> mc.setScreen(null));
+		context.runOnClient(mc -> mc.gui.setScreen(null));
 		context.waitTick();
 	}
 
 	private EditScreen.State state() {
-		return context.computeOnClient(mc -> ((EditScreen) mc.screen).state());
+		return context.computeOnClient(mc -> ((EditScreen) mc.gui.screen()).state());
 	}
 
 	private Path videos() {
@@ -491,7 +491,7 @@ public class EditGameTest implements FabricClientGameTest {
 				throw new AssertionError("the video was never saved");
 			}
 		}
-		Path file = context.computeOnClient(mc -> ((EditScreen) mc.screen).saved());
+		Path file = context.computeOnClient(mc -> ((EditScreen) mc.gui.screen()).saved());
 		check(file != null && Files.exists(file) && file.startsWith(videos()), "saved " + file);
 		System.out.printf(Locale.ROOT, "[EDITTEST] saving took %.1f s, %d KB%n", (System.nanoTime() - start) / 1e9,
 			file.toFile().length() / 1024);
@@ -506,7 +506,7 @@ public class EditGameTest implements FabricClientGameTest {
 		context.clickScreenButton("ingameedit.download");
 		check(state() == EditScreen.State.SAVING, "saving started");
 		context.waitTicks(20);
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitTick();
 		check(state() == EditScreen.State.MENU && videoCount() == before, "saving can be cancelled");
 
@@ -516,8 +516,8 @@ public class EditGameTest implements FabricClientGameTest {
 		context.clickScreenButton("ingameedit.again");
 		context.waitTicks(10);
 		check(state() == EditScreen.State.PLAYING, "the edit can be watched again");
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-		context.waitFor(mc -> mc.screen == null);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(mc -> mc.gui.screen() == null);
 	}
 
 	/** Real speed, with sound, until the menu appears. */
@@ -545,7 +545,7 @@ public class EditGameTest implements FabricClientGameTest {
 	/** Deletes clips in the menu and brings one back. */
 	private void clipsMenu() {
 		int before = clips();
-		context.getInput().pressKey(GLFW.GLFW_KEY_U);
+		context.getInput().pressKey(InputConstants.KEY_U);
 		context.waitForScreen(ClipsScreen.class);
 		context.waitTicks(3);
 		context.takeScreenshot("clips");
@@ -561,7 +561,7 @@ public class EditGameTest implements FabricClientGameTest {
 			return list;
 		});
 		context.clickScreenButton("gui.done");
-		context.waitFor(mc -> mc.screen == null);
+		context.waitFor(mc -> mc.gui.screen() == null);
 		check(context.computeOnClient(mc -> InGameEdit.recorder().clips()).equals(expected), "only the second clip was deleted");
 
 		play(20);
@@ -569,7 +569,7 @@ public class EditGameTest implements FabricClientGameTest {
 		EditScreen screen = open();
 		shot(screen, "after_delete", 9.3);
 		context.runOnClient(mc -> screen.edit().freezeAt(100));
-		context.waitFor(mc -> ((EditScreen) mc.screen).state() == EditScreen.State.MENU);
+		context.waitFor(mc -> ((EditScreen) mc.gui.screen()).state() == EditScreen.State.MENU);
 		context.takeScreenshot("menu_clips");
 		context.clickScreenButton("ingameedit.clips");
 		context.waitForScreen(ClipsScreen.class);
@@ -577,10 +577,10 @@ public class EditGameTest implements FabricClientGameTest {
 		context.clickScreenButton("ingameedit.watch");
 		context.waitForScreen(EditScreen.class);
 		check(clips() == before - 2, "watching from the clips screen applies the deletion");
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-		context.waitFor(mc -> mc.screen == null);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(mc -> mc.gui.screen() == null);
 
-		context.getInput().pressKey(GLFW.GLFW_KEY_U);
+		context.getInput().pressKey(InputConstants.KEY_U);
 		context.waitForScreen(ClipsScreen.class);
 		context.getInput().resizeWindow(700, 500);
 		context.waitTicks(3);
@@ -588,18 +588,18 @@ public class EditGameTest implements FabricClientGameTest {
 		for (int i = clips(); i > 0; i--) {
 			context.clickScreenButton("ingameedit.delete");
 		}
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-		context.waitFor(mc -> mc.screen == null);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(mc -> mc.gui.screen() == null);
 		check(clips() == 0, "all clips can be deleted");
-		context.getInput().pressKey(GLFW.GLFW_KEY_U);
+		context.getInput().pressKey(InputConstants.KEY_U);
 		context.waitForScreen(ClipsScreen.class);
 		context.waitTicks(2);
 		context.takeScreenshot("clips_none");
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-		context.waitFor(mc -> mc.screen == null);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(mc -> mc.gui.screen() == null);
 		context.getInput().resizeWindow(1280, 720);
 		play(70);
-		context.getInput().pressKey(GLFW.GLFW_KEY_K);
+		context.getInput().pressKey(InputConstants.KEY_K);
 		play(3);
 		check(clips() == 1, "new clips work after deleting all, clips=" + clips());
 	}
@@ -609,13 +609,13 @@ public class EditGameTest implements FabricClientGameTest {
 		open();
 		context.getInput().resizeWindow(900, 1200);
 		context.waitTicks(3);
-		shot(context.computeOnClient(mc -> (EditScreen) mc.screen), "tall", 9.3);
-		shot(context.computeOnClient(mc -> (EditScreen) mc.screen), "tall", 2.8);
-		context.getInput().pressKey(GLFW.GLFW_KEY_S);
+		shot(context.computeOnClient(mc -> (EditScreen) mc.gui.screen()), "tall", 9.3);
+		shot(context.computeOnClient(mc -> (EditScreen) mc.gui.screen()), "tall", 2.8);
+		context.getInput().pressKey(InputConstants.KEY_S);
 		context.waitTick();
 		waitForVideo("tall");
-		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-		context.waitFor(mc -> mc.screen == null);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(mc -> mc.gui.screen() == null);
 		play(10);
 		check(true, "window resize while playing");
 	}

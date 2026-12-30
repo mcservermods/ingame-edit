@@ -1,10 +1,11 @@
 package ingameedit.video;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import ingameedit.InGameEdit;
 import ingameedit.audio.Track;
 import net.minecraft.util.Util;
@@ -76,7 +77,7 @@ public final class VideoExport implements AutoCloseable {
 		double scale = Math.min(maxWidth / aspect, maxHeight);
 		width = even(scale * aspect);
 		height = even(scale);
-		target = new TextureTarget("In-game edit video", width, height, false);
+		target = new TextureTarget("In-game edit video", width, height, GpuFormat.RGBA8_UNORM, null);
 		for (int i = 0; i < IN_FLIGHT; i++) {
 			freeBuffers.add(RenderSystem.getDevice().createBuffer(() -> "In-game edit video",
 				GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, (long) width * height * 4));
@@ -119,19 +120,19 @@ public final class VideoExport implements AutoCloseable {
 
 	private void read(Picture picture) {
 		GpuBuffer buffer = freeBuffers.removeFirst();
-		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+		RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(target.getColorTexture(), buffer, 0, 0);
 		// The callback comes in a later frame, when the graphics card is done, and in the right order.
-		encoder.copyTextureToBuffer(target.getColorTexture(), buffer, 0, () -> {
+		RenderSystem.queueFencedTask(() -> {
 			if (closed) {
 				buffer.close();
 				return;
 			}
-			try (GpuBuffer.MappedView view = encoder.mapBuffer(buffer, true, false)) {
+			try (GpuBufferSlice.MappedView view = buffer.map(true, false)) {
 				view.data().get(0, picture.rgba);
 			}
 			freeBuffers.addLast(buffer);
 			pictures.add(picture); // Never full: there are only as many pictures as places.
-		}, 0);
+		});
 	}
 
 	/** Cancels the video if it is not finished yet. */

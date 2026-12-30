@@ -5,12 +5,11 @@ import ingameedit.audio.Soundtrack;
 import ingameedit.audio.Track;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -78,12 +77,12 @@ public final class InGameEdit implements ClientModInitializer {
 		prepare(); // Start loading now so that the first edit opens at once.
 
 		KeyMapping.Category category = KeyMapping.Category.register(id("main"));
-		playKey = KeyBindingHelper.registerKeyBinding(
-			new KeyMapping("key.ingameedit.play", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, category));
-		clipKey = KeyBindingHelper.registerKeyBinding(
-			new KeyMapping("key.ingameedit.clip", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, category));
-		clipsKey = KeyBindingHelper.registerKeyBinding(
-			new KeyMapping("key.ingameedit.clips", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_U, category));
+		playKey = KeyMappingHelper.registerKeyMapping(
+			new KeyMapping("key.ingameedit.play", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, category));
+		clipKey = KeyMappingHelper.registerKeyMapping(
+			new KeyMapping("key.ingameedit.clip", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, category));
+		clipsKey = KeyMappingHelper.registerKeyMapping(
+			new KeyMapping("key.ingameedit.clips", InputConstants.Type.KEYBOARD, InputConstants.KEY_U, category));
 
 		highlights.register();
 		ClientTickEvents.END_CLIENT_TICK.register(InGameEdit::tick);
@@ -99,15 +98,15 @@ public final class InGameEdit implements ClientModInitializer {
 			play(minecraft, null);
 		}
 		while (clipsKey.consumeClick()) {
-			if (minecraft.level != null && minecraft.screen == null) {
-				minecraft.setScreen(new ClipsScreen());
+			if (minecraft.level != null && minecraft.gui.screen() == null) {
+				minecraft.gui.setScreen(new ClipsScreen());
 			}
 		}
 	}
 
 	/**  wanted null for the style from the settings */
 	private static void play(Minecraft minecraft, Style wanted) {
-		if (waitingForSong || minecraft.level == null || minecraft.screen != null) {
+		if (waitingForSong || minecraft.level == null || minecraft.gui.screen() != null) {
 			return;
 		}
 		Style style = wanted != null ? wanted : prepare();
@@ -122,7 +121,7 @@ public final class InGameEdit implements ClientModInitializer {
 				LOGGER.error("Could not prepare the soundtrack", error);
 				return;
 			}
-			if (minecraft.level != null && minecraft.screen == null) {
+			if (minecraft.level != null && minecraft.gui.screen() == null) {
 				open(minecraft, track, style);
 			}
 		}, minecraft);
@@ -134,7 +133,7 @@ public final class InGameEdit implements ClientModInitializer {
 	 * @param style null for the one from the settings
 	 */
 	static void playFromMenu(Minecraft minecraft, Style style) {
-		minecraft.setScreen(null);
+		minecraft.gui.setScreen(null);
 		play(minecraft, style);
 	}
 
@@ -147,7 +146,7 @@ public final class InGameEdit implements ClientModInitializer {
 			message(minecraft, Component.translatable("ingameedit.nothing", playKey.getTranslatedKeyMessage()));
 			return;
 		}
-		minecraft.setScreen(new EditScreen(new Edit(minecraft, clips, track, config, style,
+		minecraft.gui.setScreen(new EditScreen(new Edit(minecraft, clips, track, config, style,
 			ThreadLocalRandom.current().nextLong())));
 		if (style == surprise) {
 			surprise = otherThan(style);
@@ -157,7 +156,7 @@ public final class InGameEdit implements ClientModInitializer {
 
 	private static void message(Minecraft minecraft, Component text) {
 		if (minecraft.player != null) {
-			minecraft.player.displayClientMessage(text, true);
+			minecraft.player.sendOverlayMessage(text);
 		}
 	}
 }

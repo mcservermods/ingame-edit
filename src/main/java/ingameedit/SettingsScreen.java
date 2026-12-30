@@ -1,6 +1,6 @@
 package ingameedit;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -75,16 +75,16 @@ public final class SettingsScreen extends MenuScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		super.render(graphics, mouseX, mouseY, partialTick);
-		graphics.drawCenteredString(font, title, width / 2, 10, 0xFFFFFFFF);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
+		graphics.centeredText(font, title, width / 2, 10, 0xFFFFFFFF);
 		var window = minecraft.getWindow();
 		Recorder.Capacity capacity = Recorder.capacity(config, window.getWidth() / (double) Math.max(1, window.getHeight()));
 		Component text = Component.translatable(capacity.height() < config.clipHeight / 2 * 2 ? "ingameedit.capacity_lower"
 			: "ingameedit.capacity", capacity.clips(), capacity.megabytes(), capacity.height());
 		int line = height - 54;
 		for (var part : font.split(text, width - 20)) {
-			graphics.drawCenteredString(font, part, width / 2, line, capacity.clips() < config.maxClips ? 0xFFFFD27A : 0xFFB8B8B8);
+			graphics.centeredText(font, part, width / 2, line, capacity.clips() < config.maxClips ? 0xFFFFD27A : 0xFFB8B8B8);
 			line += font.lineHeight + 1;
 		}
 	}

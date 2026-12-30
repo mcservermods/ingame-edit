@@ -105,7 +105,7 @@ public final class Highlights {
 			add(45, player.getMainHandItem(), Moment.DEATH, null);
 		}
 		wasDead = dead;
-		if (minecraft.screen != null) {
+		if (minecraft.gui.screen() != null) {
 			recorder.recordingStopped();
 		}
 	}

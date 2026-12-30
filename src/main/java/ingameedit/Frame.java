@@ -1,9 +1,9 @@
 package ingameedit;
 
-import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import com.mojang.renderpearl.api.GpuFormat;
 
 /** One recorded picture. It stays on the graphics card, so recording never has to read pixels back. */
 public final class Frame implements AutoCloseable {
@@ -21,7 +21,7 @@ public final class Frame implements AutoCloseable {
 		this.width = width;
 		this.height = height;
 		texture = device.createTexture("In-game edit frame",
-			GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING, TextureFormat.RGBA8, width, height, 1, 1);
+			GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, width, height, 1, 1);
 		view = device.createTextureView(texture);
 	}
 

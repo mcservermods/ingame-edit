@@ -1,15 +1,17 @@
 # In-Game Edit
 
-A Fabric mod for Minecraft 1.21.11 that records your best moments while you play and turns them into a beat-synced edit, right inside the game.
+A Fabric mod for Minecraft 26.4.1 that records your best moments while you play and turns them into a beat-synced edit, right inside the game.
 
 ![Frames from an edit](docs/preview.jpg)
 
 ## Install
 
-1. Install Fabric Loader and Fabric API for Minecraft 1.21.11.
-2. Put `ingame-edit-mc1.21.11-1.3.0.jar` into the `mods` folder.
+1. Install Fabric Loader and Fabric API for Minecraft 26.4.1. It needs Java 25, which the launcher brings along.
+2. Put `ingame-edit-mc26.4.1-1.4.0.jar` into the `mods` folder.
 
 The mod is client-side only. It works in singleplayer and on servers.
+
+For Minecraft 1.21.11, use [version 1.3.0](https://github.com/mcservermods/ingame-edit/releases/tag/v1.3.0).
 
 ## Use
 
@@ -101,6 +103,6 @@ With the defaults, recording uses up to about 470 MB of video memory at 16:9. It
 
 ## Build
 
-`gradlew build` creates the mod in `build/libs`. `gradlew runClientGameTest` plays the game automatically and tests the mod.
+`gradlew build` creates the mod in `build/libs`. It needs JDK 25. `gradlew runClientGameTest` plays the game automatically and tests the mod.
 
 MP3 decoding uses [JLayer](https://mvnrepository.com/artifact/javazoom/jlayer) (LGPL), which is bundled unchanged.

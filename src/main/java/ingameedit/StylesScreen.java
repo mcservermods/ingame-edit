@@ -1,9 +1,10 @@
 package ingameedit;
 
+import com.mojang.blaze3d.Blaze3D;
 import ingameedit.audio.Player;
 import ingameedit.audio.Soundtrack;
 import ingameedit.audio.Track;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -14,7 +15,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Util;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -51,7 +51,7 @@ public final class StylesScreen extends MenuScreen {
 		List<Clip> clips = InGameEdit.recorder().clips();
 		if (!clips.isEmpty()) {
 			for (Style style : Style.values()) {
-				previews.add(new LivePreview("style_" + style.id(), clips, style.ordinal() % clips.size(), style));
+				previews.add(new LivePreview(clips, style.ordinal() % clips.size(), style));
 			}
 		}
 	}
@@ -153,7 +153,7 @@ public final class StylesScreen extends MenuScreen {
 		listenButton.setMessage(listenLabel());
 		song.whenCompleteAsync((track, error) -> {
 			// The player may have picked something else or left in the meantime.
-			if (minecraft.screen != this || listening != style || !loading || InGameEdit.soundtrack().get(style) != song) {
+			if (minecraft.gui.screen() != this || listening != style || !loading || InGameEdit.soundtrack().get(style) != song) {
 				return;
 			}
 			loading = false;
@@ -188,7 +188,7 @@ public final class StylesScreen extends MenuScreen {
 		} catch (IOException e) {
 			InGameEdit.LOGGER.warn("Could not create the song folder", e);
 		}
-		Util.getPlatform().openPath(Config.folder());
+		Blaze3D.openPath(Config.folder());
 	}
 
 	/** Songs can be dropped onto the window. */
@@ -224,12 +224,12 @@ public final class StylesScreen extends MenuScreen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		frame++;
-		super.render(graphics, mouseX, mouseY, partialTick);
-		graphics.drawCenteredString(font, title, width / 2, 8, 0xFFFFFFFF);
+		super.extractRenderState(graphics);
+		graphics.centeredText(font, title, width / 2, 8, 0xFFFFFFFF);
 		Component text = message != null ? message : Component.translatable("ingameedit.style." + config.style + ".about");
-		graphics.drawCenteredString(font, font.plainSubstrByWidth(text.getString(), width - 10), width / 2, height - 64,
+		graphics.centeredText(font, font.plainSubstrByWidth(text.getString(), width - 10), width / 2, height - 64,
 			message != null ? 0xFFFFD27A : 0xFFB8B8B8);
 	}
 
@@ -270,12 +270,12 @@ public final class StylesScreen extends MenuScreen {
 		}
 
 		@Override
-		protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 			int left = getX();
 			int top = getY();
 			int bottom = getBottom() - labelHeight();
 			int color = style == null ? 0xFFFFFFFF : style.color;
-			if (selected() || isHoveredOrFocused()) {
+			if (selected() || isHighlighted()) {
 				graphics.fill(left - 2, top - 2, getRight() + 2, getBottom() + 1, selected() ? color : 0xFF6A6A72);
 			}
 			graphics.fill(left, top, getRight(), getBottom(), 0xFF1E1E24);
@@ -291,10 +291,10 @@ public final class StylesScreen extends MenuScreen {
 					graphics.fillGradient(left + width * i / count, top, left + width * (i + 1) / count, bottom,
 						Style.values()[i].color, 0xFF1E1E24);
 				}
-				graphics.drawCenteredString(font, "?", left + width / 2, (top + bottom - font.lineHeight) / 2, 0xFFFFFFFF);
+				graphics.centeredText(font, "?", left + width / 2, (top + bottom - font.lineHeight) / 2, 0xFFFFFFFF);
 			}
 			String name = font.plainSubstrByWidth(getMessage().getString(), width - 2);
-			graphics.drawCenteredString(font, name, left + width / 2, bottom + 3, 0xFFFFFFFF);
+			graphics.centeredText(font, name, left + width / 2, bottom + 3, 0xFFFFFFFF);
 		}
 
 		@Override

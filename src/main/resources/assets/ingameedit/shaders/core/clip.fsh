@@ -1,13 +1,14 @@
 #version 330
+#extension GL_ARB_separate_shader_objects : require
 
-#moj_import <ingameedit:fx.glsl>
+#include <ingameedit:fx.glsl>
 
 uniform sampler2D FrameA;
 uniform sampler2D FrameB;
 
-in vec2 texCoord;
+layout(location = 0) in vec2 texCoord;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const int SAMPLES = 12;
 

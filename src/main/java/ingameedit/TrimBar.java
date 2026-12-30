@@ -1,7 +1,7 @@
 package ingameedit;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.KeyEvent;
@@ -21,15 +21,13 @@ final class TrimBar extends AbstractWidget {
 
 	private final Font font;
 	private final Clip clip;
-	private final ViewTexture texture;
 	private Handle selected = Handle.HIT;
 	private boolean dragging;
 
-	TrimBar(Font font, Clip clip, ViewTexture texture, int x, int y, int width, int height) {
+	TrimBar(Font font, Clip clip, int x, int y, int width, int height) {
 		super(x, y, width, height, Component.translatable("ingameedit.trim"));
 		this.font = font;
 		this.clip = clip;
-		this.texture = texture;
 	}
 
 	/** The recorded time under the handle that the player drags right now, or NaN. */
@@ -113,7 +111,7 @@ final class TrimBar extends AbstractWidget {
 	}
 
 	@Override
-	protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 		int left = getX() + EDGE;
 		int right = left + innerWidth();
 		int top = getY() + 2;
@@ -122,7 +120,7 @@ final class TrimBar extends AbstractWidget {
 		int slots = Math.max(1, Math.round(innerWidth() / ((bottom - top) * 1.4f)));
 		for (int i = 0; i < slots; i++) {
 			Frame frame = frames.get(Math.min(frames.size() - 1, (int) ((i + 0.5) * frames.size() / slots)));
-			texture.drawSlice(graphics, frame, left + innerWidth() * i / slots, top, left + innerWidth() * (i + 1) / slots, bottom);
+			Pictures.drawSlice(graphics, frame, left + innerWidth() * i / slots, top, left + innerWidth() * (i + 1) / slots, bottom);
 		}
 		int start = toX(clip.start());
 		int end = toX(clip.end());
@@ -140,15 +138,15 @@ final class TrimBar extends AbstractWidget {
 		String hitText = Component.translatable("ingameedit.trim.hit").getString();
 		int hitWidth = font.width(hitText);
 		int hitLeft = Math.clamp(hit - hitWidth / 2, getX(), Math.max(getX(), getRight() - hitWidth));
-		graphics.drawString(font, hitText, hitLeft, y, 0xFFFF7A7A);
+		graphics.text(font, hitText, hitLeft, y, 0xFFFF7A7A);
 		String length = Component.translatable("ingameedit.trim.length", String.format(java.util.Locale.ROOT, "%.1f",
 			clip.end() - clip.start())).getString();
 		// Next to the word at the hit, on the side with more room.
 		boolean onLeft = hitLeft - getX() > getRight() - hitLeft - hitWidth;
-		graphics.drawString(font, length, onLeft ? getX() + 1 : getRight() - font.width(length) - 1, y, 0xFFB8B8B8);
+		graphics.text(font, length, onLeft ? getX() + 1 : getRight() - font.width(length) - 1, y, 0xFFB8B8B8);
 	}
 
-	private void handle(GuiGraphics graphics, int left, int right, int top, int bottom, Handle handle, int color) {
+	private void handle(GuiGraphicsExtractor graphics, int left, int right, int top, int bottom, Handle handle, int color) {
 		boolean active = handle == selected && (dragging || isFocused());
 		graphics.fill(left, top - 2, right, bottom + 2, active ? 0xFFFFE14A : color);
 	}

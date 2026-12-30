@@ -1,6 +1,6 @@
 package ingameedit;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -31,7 +31,6 @@ public final class ClipsScreen extends Screen {
 	private int previewWidth;
 	private int previewHeight;
 	private Button watch;
-	private ViewTexture texture;
 	/** The player went on to another menu and will be back. */
 	private boolean away;
 
@@ -43,7 +42,6 @@ public final class ClipsScreen extends Screen {
 	public void added() {
 		super.added();
 		away = false;
-		texture = new ViewTexture("clips");
 	}
 
 	@Override
@@ -94,7 +92,7 @@ public final class ClipsScreen extends Screen {
 
 	private void open(Screen next) {
 		away = true;
-		minecraft.setScreen(next);
+		minecraft.gui.setScreen(next);
 	}
 
 	/** Whoever moves clips wants to see them in that order. */
@@ -152,14 +150,14 @@ public final class ClipsScreen extends Screen {
 	}
 
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-		super.render(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
 		Component heading = clips.isEmpty() ? title : Component.translatable("ingameedit.clips_count", kept());
-		graphics.drawCenteredString(font, heading, width / 2, 10, 0xFFFFFFFF);
+		graphics.centeredText(font, heading, width / 2, 10, 0xFFFFFFFF);
 		if (clips.isEmpty()) {
 			int line = height / 2 - 20;
 			for (var text : font.split(Component.translatable("ingameedit.no_clips"), Math.min(width - 20, 300))) {
-				graphics.drawCenteredString(font, text, width / 2, line, 0xFFB8B8B8);
+				graphics.centeredText(font, text, width / 2, line, 0xFFB8B8B8);
 				line += font.lineHeight + 1;
 			}
 			return;
@@ -169,7 +167,7 @@ public final class ClipsScreen extends Screen {
 		}
 	}
 
-	private void preview(GuiGraphics graphics, int index) {
+	private void preview(GuiGraphicsExtractor graphics, int index) {
 		Clip clip = clips.get(index);
 		int left = x(index);
 		int top = y(index);
@@ -179,7 +177,7 @@ public final class ClipsScreen extends Screen {
 
 		double length = Math.max(0.1, clip.end() - clip.start());
 		double time = gone ? 0 : (System.nanoTime() - opened) / 1e9 % length;
-		texture.draw(graphics, clip.frames().get((int) clip.frameAt(clip.start() + time)).view, left, top, right, bottom);
+		Pictures.draw(graphics, clip.frames().get((int) clip.frameAt(clip.start() + time)).view, left, top, right, bottom);
 
 		if (gone) {
 			graphics.fill(left, top, right, bottom, 0xC8101014);
@@ -196,13 +194,13 @@ public final class ClipsScreen extends Screen {
 			: Component.translatable("ingameedit.moment." + clip.moment().name().toLowerCase(Locale.ROOT));
 	}
 
-	private void label(GuiGraphics graphics, String text, int left, int y, int color) {
+	private void label(GuiGraphicsExtractor graphics, String text, int left, int y, int color) {
 		String shown = font.plainSubstrByWidth(text, previewWidth - 4);
-		graphics.drawString(font, shown, left + (previewWidth - font.width(shown)) / 2, y, color);
+		graphics.text(font, shown, left + (previewWidth - font.width(shown)) / 2, y, color);
 	}
 
 	@Override
-	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		graphics.fill(0, 0, width, height, 0xFF101014);
 	}
 
@@ -213,7 +211,6 @@ public final class ClipsScreen extends Screen {
 
 	@Override
 	public void removed() {
-		texture.close();
 		if (!away) {
 			deleteNow();
 		}

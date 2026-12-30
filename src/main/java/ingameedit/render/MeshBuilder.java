@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -41,12 +41,13 @@ public final class MeshBuilder implements AutoCloseable {
 	private final Matrix4f camera;
 	private final ByteBufferBuilder memory = new ByteBufferBuilder(1 << 16);
 	private final BufferBuilder buffer =
-		new BufferBuilder(memory, VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+		new BufferBuilder(memory, PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
 	private final Vector4f[] corners = {new Vector4f(), new Vector4f(), new Vector4f(), new Vector4f()};
 
+	/** Depth goes from 0 (near) to 1 (far), the shader adapts it to the graphics card. */
 	public MeshBuilder(float aspect) {
 		float distance = 1 / (float) Math.tan(FIELD_OF_VIEW / 2);
-		camera = new Matrix4f().perspective(FIELD_OF_VIEW, aspect, 0.05f, 50f).translate(0, 0, -distance);
+		camera = new Matrix4f().perspective(FIELD_OF_VIEW, aspect, 0.05f, 50f, true).translate(0, 0, -distance);
 	}
 
 	/** Adds a picture centred on the origin of the model matrix, where one unit is one pixel. */
